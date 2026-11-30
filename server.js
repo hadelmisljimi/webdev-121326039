@@ -980,10 +980,10 @@ function renderHomePage(user) {
     }
 
     let selectedAiGroup = null;
-function getGroupLocationText(group) {
+function getGroupPlaceLabel(group) {
   return group?.meeting_place || group?.place || group?.location || group?.room || 'Online / TBD';
 }
-function isUserMemberOfGroup(group) {
+function checkIsMember(group) {
   if (!group) return false;
   if (typeof isMember === 'function') return Boolean(isMember(group.id));
   if (Array.isArray(group.members) && currentUser) {
@@ -991,15 +991,16 @@ function isUserMemberOfGroup(group) {
   }
   return false;
 }
-function findMatchingGroups(query) {
+function searchGroupsByQuery(query) {
   const q = String(query || '').trim().toLowerCase();
-  if (!q) return allGroupsCache.slice(0, 5);
-  return allGroupsCache.filter((g) => {
-    const hay = [g.id, g.title, g.subject, getMeetingTime(g), getGroupLocationText(g)].join(' ').toLowerCase();
+  const list = Array.isArray(allGroupsCache) ? allGroupsCache : [];
+  if (!q) return list.slice(0, 5);
+  return list.filter((g) => {
+    const hay = [g.id, g.title, g.subject, getMeetingTime(g), getGroupPlaceLabel(g)].join(' ').toLowerCase();
     return hay.includes(q);
   }).slice(0, 6);
 }
-function openGroupInStudyGroups(group) {
+function jumpToStudyGroups(group) {
   closeModal('aiModal');
   openModal('groupsModal');
   if (typeof showGroupChoice === 'function') showGroupChoice('join');
@@ -1009,45 +1010,46 @@ function openGroupInStudyGroups(group) {
     lookup.dispatchEvent(new Event('input', { bubbles: true }));
   }
 }
-function buildGroupDetailsCard(group, summaryNote) {
+function makeGroupCardNode(group, adviceText) {
   const card = document.createElement('div');
   card.className = 'ai-result-card';
-  const title = document.createElement('div');
-  title.className = 'ai-result-title';
-  title.textContent = '#' + String(group.id) + ' · ' + String(group.title || 'Study Group');
-  card.appendChild(title);
+  const heading = document.createElement('div');
+  heading.className = 'ai-result-title';
+  heading.textContent = '#' + String(group.id) + ' · ' + String(group.title || 'Study Group');
+  card.appendChild(heading);
   const grid = document.createElement('div');
   grid.className = 'ai-info-grid';
-  const memberStatus = isUserMemberOfGroup(group) ? 'Yes (You are a member)' : 'No (Not joined yet)';
+  const memberText = checkIsMember(group) ? 'Yes (You are a member)' : 'No (Not joined yet)';
   const currentCount = Number(group.member_count ?? group.current_members ?? 0);
   const maxCap = Number(group.max_capacity || 0);
   const freeSeats = Math.max(0, maxCap - currentCount);
-  const rows = [
-    'Membership status: ' + memberStatus,
+  const lines = [
+    'Membership status: ' + memberText,
     'Meeting time: ' + String(getMeetingTime(group)),
-    'Meeting place: ' + String(getGroupLocationText(group)),
+    'Meeting place: ' + String(getGroupPlaceLabel(group)),
     'Subject: ' + String(group.subject || 'General') + ' · Seats: ' + currentCount + '/' + maxCap + ' (' + freeSeats + ' free)'
   ];
-  if (summaryNote) rows.push('Study advice: ' + summaryNote);
-  rows.forEach((line) => {
-    const p = document.createElement('div');
-    p.textContent = line;
-    grid.appendChild(p);
+  if (adviceText) lines.push('AI note: ' + adviceText);
+  lines.forEach((txt) => {
+    const row = document.createElement('div');
+    row.textContent = txt;
+    grid.appendChild(row);
   });
   card.appendChild(grid);
   const actions = document.createElement('div');
   actions.className = 'ai-result-actions';
-  const openBtn = document.createElement('button');
-  openBtn.type = 'button';
-  openBtn.className = 'primary-btn';
-  openBtn.textContent = 'Open in Study Groups';
-  openBtn.addEventListener('click', () => openGroupInStudyGroups(group));
-  actions.appendChild(openBtn);
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'primary-btn';
+  btn.textContent = 'Open in Study Groups';
+  btn.addEventListener('click', () => jumpToStudyGroups(group));
+  actions.appendChild(btn);
   card.appendChild(actions);
   return card;
 }
-function selectAiGroupSuggestion(groupId) {
-  const group = allGroupsCache.find((g) => Number(g.id) === Number(groupId));
+function pickSuggestionGroup(groupId) {
+  const list = Array.isArray(allGroupsCache) ? allGroupsCache : [];
+  const group = list.find((g) => Number(g.id) === Number(groupId));
   if (!group) return;
   selectedAiGroup = group;
   const inputEl = document.getElementById('prefsInput');
@@ -1057,22 +1059,22 @@ function selectAiGroupSuggestion(groupId) {
   const formattedEl = document.getElementById('formattedOutput');
   if (formattedEl) {
     formattedEl.innerHTML = '';
-    formattedEl.appendChild(buildGroupDetailsCard(group, 'Prepare key topics before the session and review practice problems with the group.'));
+    formattedEl.appendChild(makeGroupCardNode(group, 'Review lecture notes and practice problems before the session.'));
   }
 }
-function renderAiSuggestions(query) {
+function showLiveSuggestions(query) {
   const box = document.getElementById('aiSuggestBox');
   if (!box) return;
   const q = String(query || '').trim();
   box.innerHTML = '';
   if (!q) { box.style.display = 'none'; return; }
-  const matches = findMatchingGroups(q);
+  const matches = searchGroupsByQuery(q);
   box.style.display = 'block';
   if (!matches.length) {
     const empty = document.createElement('div');
     empty.className = 'ai-suggest-meta';
     empty.style.padding = '6px 8px';
-    empty.textContent = 'No matching group found for "' + q + '". Click Get Recommendations for a study plan.';
+    empty.textContent = 'No group matches "' + q + '". Click Get Recommendations for study guidance.';
     box.appendChild(empty);
     return;
   }
@@ -1086,7 +1088,7 @@ function renderAiSuggestions(query) {
     t.textContent = '#' + String(g.id) + ' · ' + String(g.title || 'Untitled Group');
     const m = document.createElement('div');
     m.className = 'ai-suggest-meta';
-    m.textContent = String(g.subject || 'General') + ' · ' + String(getMeetingTime(g)) + ' · ' + String(getGroupLocationText(g));
+    m.textContent = String(g.subject || 'General') + ' · ' + String(getMeetingTime(g)) + ' · ' + String(getGroupPlaceLabel(g));
     left.appendChild(t);
     left.appendChild(m);
     const badge = document.createElement('span');
@@ -1095,16 +1097,16 @@ function renderAiSuggestions(query) {
     badge.textContent = freeSeats + ' free';
     btn.appendChild(left);
     btn.appendChild(badge);
-    btn.addEventListener('click', () => selectAiGroupSuggestion(g.id));
+    btn.addEventListener('click', () => pickSuggestionGroup(g.id));
     box.appendChild(btn);
   });
 }
-const prefsInputEl = document.getElementById('prefsInput');
-if (prefsInputEl) {
-  prefsInputEl.addEventListener('input', (e) => { selectedAiGroup = null; renderAiSuggestions(e.target.value); });
-  prefsInputEl.addEventListener('focus', (e) => { if (e.target.value.trim()) renderAiSuggestions(e.target.value); });
+const prefsInputNode = document.getElementById('prefsInput');
+if (prefsInputNode) {
+  prefsInputNode.addEventListener('input', (e) => { selectedAiGroup = null; showLiveSuggestions(e.target.value); });
+  prefsInputNode.addEventListener('focus', (e) => { if (e.target.value.trim()) showLiveSuggestions(e.target.value); });
 }
-async function getRecommendations() {
+window.getRecommendations = async function getRecommendations() {
   const formattedEl = document.getElementById('formattedOutput');
   const box = document.getElementById('aiSuggestBox');
   if (box) { box.style.display = 'none'; box.innerHTML = ''; }
@@ -1113,10 +1115,10 @@ async function getRecommendations() {
     formattedEl.innerHTML = '';
     const loading = document.createElement('div');
     loading.className = 'ai-result-card';
-    loading.textContent = 'Checking recommendations and group details for ' + preferences + '...';
+    loading.textContent = 'Loading recommendations for ' + preferences + '...';
     formattedEl.appendChild(loading);
   }
-  let aiNote = 'Focus on core concepts first, solve practice tasks, and join your cohort session on time.';
+  let aiNote = 'Focus on core concepts first, solve 2-3 practice problems, and check your meeting schedule.';
   try {
     const res = await fetch('/api/recommendations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ preferences }) });
     const data = await res.json();
@@ -1124,19 +1126,19 @@ async function getRecommendations() {
     const msg = data?.fallback ? '' : (data?.recommendation ?? data?.message ?? '');
     if (typeof cand === 'string' && cand.trim()) aiNote = cand.trim();
     else if (typeof msg === 'string' && msg.trim()) aiNote = msg.trim();
-  } catch { aiNote = 'Could not reach AI service right now; showing local group guidance.'; }
-  const matches = findMatchingGroups(preferences);
+  } catch { aiNote = 'Showing local group details and study guidance.'; }
+  const matches = searchGroupsByQuery(preferences);
   const targetGroup = selectedAiGroup || matches[0] || null;
   if (!formattedEl) return;
   formattedEl.innerHTML = '';
   if (targetGroup) {
-    formattedEl.appendChild(buildGroupDetailsCard(targetGroup, aiNote));
+    formattedEl.appendChild(makeGroupCardNode(targetGroup, aiNote));
   } else {
     const card = document.createElement('div');
     card.className = 'ai-result-card';
     const h = document.createElement('div');
     h.className = 'ai-result-title';
-    h.textContent = 'Study Plan for ' + preferences;
+    h.textContent = 'Study Recommendation: ' + preferences;
     const b = document.createElement('div');
     b.textContent = aiNote;
     card.appendChild(h);
