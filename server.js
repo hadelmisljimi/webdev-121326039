@@ -979,7 +979,7 @@ function renderHomePage(user) {
       } catch { setBanner("groupMsg", "Network error while creating group.", "error"); }
     }
 
-    async let selectedAiGroup = null;
+    let selectedAiGroup = null;
 function getGroupLocationText(group) {
   return group?.meeting_place || group?.place || group?.location || group?.room || 'Online / TBD';
 }
@@ -1104,7 +1104,7 @@ if (prefsInputEl) {
   prefsInputEl.addEventListener('input', (e) => { selectedAiGroup = null; renderAiSuggestions(e.target.value); });
   prefsInputEl.addEventListener('focus', (e) => { if (e.target.value.trim()) renderAiSuggestions(e.target.value); });
 }
-window.getRecommendations = async function getRecommendations() {
+async function getRecommendations() {
   const formattedEl = document.getElementById('formattedOutput');
   const box = document.getElementById('aiSuggestBox');
   if (box) { box.style.display = 'none'; box.innerHTML = ''; }
@@ -1143,10 +1143,11 @@ window.getRecommendations = async function getRecommendations() {
     card.appendChild(b);
     formattedEl.appendChild(card);
   }
-};
-refreshIdentityUi();
-loadGroups();
-</script>
+}
+
+    refreshIdentityUi();
+    loadGroups();
+  </script>
 </body>
 </html>`;
 }
