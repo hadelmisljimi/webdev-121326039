@@ -1000,14 +1000,11 @@ function searchGroupsByQuery(query) {
     return hay.includes(q);
   }).slice(0, 6);
 }
-function jumpToStudyGroups(group) {
-  closeModal('aiModal');
-  openModal('groupsModal');
-  if (typeof showGroupChoice === 'function') showGroupChoice('join');
-  const lookup = document.getElementById('groupLookupInput') || document.getElementById('joinGroupInput') || document.getElementById('groupFilterInput');
-  if (lookup && group) {
-    lookup.value = group.title || String(group.id || '');
-    lookup.dispatchEvent(new Event('input', { bubbles: true }));
+function openSpecificGroupCard(group) {
+  if (!group) return;
+  if (typeof closeModal === 'function') closeModal('aiModal');
+  if (typeof openGroupActionModal === 'function') {
+    openGroupActionModal(Number(group.id));
   }
 }
 function makeGroupCardNode(group, adviceText) {
@@ -1041,8 +1038,8 @@ function makeGroupCardNode(group, adviceText) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'primary-btn';
-  btn.textContent = 'Open in Study Groups';
-  btn.addEventListener('click', () => jumpToStudyGroups(group));
+  btn.textContent = 'Open Group Card';
+  btn.addEventListener('click', () => openSpecificGroupCard(group));
   actions.appendChild(btn);
   card.appendChild(actions);
   return card;
@@ -1153,8 +1150,8 @@ function buildGroundedGroupNode(group, advisorText, sourceLabel) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'primary-btn';
-  btn.textContent = 'Open in Study Groups';
-  btn.addEventListener('click', () => jumpToStudyGroups(group));
+  btn.textContent = 'Open Group Card';
+  btn.addEventListener('click', () => openSpecificGroupCard(group));
   actions.appendChild(btn);
   card.appendChild(actions);
   return card;
