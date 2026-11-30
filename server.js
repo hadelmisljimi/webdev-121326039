@@ -404,7 +404,7 @@ function renderHomePage(user) {
         <div><span class="hub-icon groups" aria-hidden="true">SG</span><h2 class="hub-title">Study Groups</h2><p class="hub-desc">Create a new study group or join and leave existing groups.</p></div>
         <div class="hub-meta"><span class="hub-stat" id="hubGroupsStat">Loading cohorts...</span><span class="btn btn-primary btn-sm">Open Study Groups</span></div>
       </div>
-      <div class="hub-card" role="button" tabindex="0" data-modal="aiModal" onclick="openModal('aiModal')">
+      <div class="hub-card" role="button" tabindex="0" data-modal="aiModal" onclick="openAiAdvisorHub()">
         <div><span class="hub-icon ai" aria-hidden="true">AI</span><h2 class="hub-title">AI Advisor</h2><p class="hub-desc">Get focused study plans, topic breakdowns, and schedule recommendations.</p></div>
         <div class="hub-meta"><span class="hub-stat">Smart study guidance</span><span class="btn btn-soft btn-sm">Open AI Advisor</span></div>
       </div>
@@ -469,17 +469,38 @@ function renderHomePage(user) {
       </div>
     </div>
   </div>
-  <div id="aiModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="AI Advisor Window">
+  <div id="aiModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="AI Advisor Workspace">
     <div class="modal-panel">
       <div class="popover-head"><span class="popover-title">AI Advisor</span><button class="popover-close" type="button" aria-label="Close window" onclick="closeModal('aiModal')">&times;</button></div>
-      <div class="field-block"><input id="prefsInput" type="text" placeholder="Topic, schedule, or study level" aria-label="Study preferences" /><span class="field-hint">Example: Web Programming, evenings, intermediate.</span></div>
+      <div class="mode-choice-grid" role="group" aria-label="AI Advisor Actions">
+        <button id="aiChoiceMatchBtn" class="mode-choice-btn" type="button" onclick="selectAiAdvisorMode('match')">
+          <span class="mode-choice-title">Match Existing Groups</span>
+          <span class="mode-choice-sub">Find active study groups matching your topic and join directly.</span>
+        </button>
+        <button id="aiChoicePlanBtn" class="mode-choice-btn" type="button" onclick="selectAiAdvisorMode('plan')">
+          <span class="mode-choice-title">Plan &amp; Create Group</span>
+          <span class="mode-choice-sub">Get AI study advice and send a group draft to Create New Group.</span>
+        </button>
+      </div>
+      <div class="field-block"><input id="prefsInput" type="text" placeholder="Topic, schedule, or study level" aria-label="Study preferences" oninput="handleAiPrefsInput()" /><span class="field-hint">Example: Web Programming, evenings, intermediate.</span></div>
       <div class="chip-row">
         <button class="chip-btn" type="button" onclick="applyPreset('Web Programming, evenings, intermediate')">Web Programming</button>
         <button class="chip-btn" type="button" onclick="applyPreset('Databases & SQL, weekend lab, beginner')">Databases &amp; SQL</button>
         <button class="chip-btn" type="button" onclick="applyPreset('Cloud & Distributed Systems, exam prep')">Cloud Systems</button>
       </div>
-      <div class="btn-row"><button class="btn-primary btn-sm" type="button" onclick="getRecommendations()">Get Recommendations</button></div>
-      <div id="aiFormatted" class="ai-result" aria-live="polite">Enter your topic and preferences above, then click Get Recommendations.</div>
+      <div id="aiMatchPanel" class="sub-card" style="display:none; margin-top:12px;">
+        <span class="section-label">Matching Existing Study Groups</span>
+        <div id="aiMatchedGroupsList" class="group-list" aria-live="polite"></div>
+      </div>
+      <div id="aiPlanPanel" class="sub-card" style="display:none; margin-top:12px;">
+        <span class="section-label">AI Study Recommendation &amp; Group Blueprint</span>
+        <div class="btn-row" style="margin-top:0;">
+          <button class="btn-primary btn-sm" type="button" onclick="getRecommendations()">Get Recommendations</button>
+          <button class="btn-secondary btn-sm" type="button" onclick="transferBlueprintToCreateGroup()">Use Blueprint in Create Form</button>
+        </div>
+        <div id="aiFormatted" class="ai-result" aria-live="polite">Choose a topic or click Get Recommendations to generate a study plan.</div>
+      </div>
+      <p id="aiAdvisorMsg" class="banner" role="status" aria-live="polite"></p>
     </div>
   </div>
   <script>
@@ -614,10 +635,165 @@ function renderHomePage(user) {
       openModal("groupsModal");
     }
 
+    let activeAiMode = null;
+
+    function formatAiPayload(payload) {
+      if (!payload) return "No recommendations returned.";
+      if (typeof payload === "string") return payload;
+      if (typeof payload.text === "string" && payload.text.trim()) return payload.text;
+      if (typeof payload.recommendation === "string" && payload.recommendation.trim()) return payload.recommendation;
+      if (Array.isArray(payload.recommendations) && payload.recommendations.length) {
+        return payload.recommendations.map((item, idx) => {
+          if (typeof item === "string") return (idx + 1) + ". " + item;
+          return (idx + 1) + ". " + (item?.title || item?.topic || item?.summary || JSON.stringify(item));
+        }).join("\n");
+      }
+      if (payload.recommendation && typeof payload.recommendation === "object") {
+        return Object.entries(payload.recommendation).map(([k, v]) => k + ": " + (typeof v === "object" ? JSON.stringify(v) : String(v))).join("\n");
+      }
+      const partText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (typeof partText === "string" && partText.trim()) return partText;
+      if (typeof payload.message === "string" && payload.message.trim()) return payload.message;
+      return "Recommendations ready.";
+    }
+
+    function scoreGroupAgainstPrefs(group, prefsText) {
+      const q = String(prefsText || "").trim().toLowerCase();
+      if (!q) return 1;
+      const tokens = q.split(/[^a-z0-9]+/i).map((t) => t.trim()).filter((t) => t.length >= 2);
+      const hay = ((group.title || "") + " " + (group.subject || "") + " " + getMeetingTime(group)).toLowerCase();
+      if (!tokens.length) return hay.includes(q) ? 2 : 0;
+      let score = 0;
+      for (const tok of tokens) {
+        if (hay.includes(tok)) score += 1;
+      }
+      return score;
+    }
+
+    function renderAiMatchedGroups() {
+      const container = document.getElementById("aiMatchedGroupsList");
+      if (!container) return;
+      container.textContent = "";
+      const prefsText = (document.getElementById("prefsInput")?.value || "").trim();
+      const ranked = allGroupsCache
+        .map((g) => ({ group: g, score: scoreGroupAgainstPrefs(g, prefsText) }))
+        .filter((item) => !prefsText || item.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .map((item) => item.group);
+      const list = ranked.length ? ranked : allGroupsCache.slice(0, 3);
+      if (!list.length) {
+        const empty = document.createElement("div");
+        empty.className = "state-box";
+        empty.textContent = "No study groups available yet. Use Plan & Create Group to draft one.";
+        container.appendChild(empty);
+        return;
+      }
+      for (const g of list) {
+        const membersCount = Number(g.member_count ?? g.current_members ?? 0);
+        const capCount = Number(g.max_capacity ?? 0);
+        const freeSeats = capCount > 0 ? Math.max(0, capCount - membersCount) : 0;
+        const joined = isUserJoined(g);
+        const row = document.createElement("div");
+        row.className = "group-card";
+        const left = document.createElement("div");
+        const nameDiv = document.createElement("div");
+        nameDiv.className = "group-name";
+        nameDiv.textContent = "#" + g.id + " · " + (g.title || "Untitled Group");
+        const tags = document.createElement("div");
+        tags.className = "cohort-meta-row";
+        const makeTag = (cls, txt) => { const s = document.createElement("span"); s.className = "tag " + cls; s.textContent = txt; return s; };
+        tags.appendChild(makeTag("", g.subject || "General"));
+        tags.appendChild(makeTag("time", getMeetingTime(g)));
+        tags.appendChild(makeTag("open", freeSeats + " free"));
+        if (joined) tags.appendChild(makeTag("joined", "In group"));
+        left.appendChild(nameDiv);
+        left.appendChild(tags);
+        const actions = document.createElement("div");
+        actions.className = "cohort-actions";
+        if (joined) {
+          const quitBtn = document.createElement("button");
+          quitBtn.className = "btn-danger-soft btn-sm";
+          quitBtn.type = "button";
+          quitBtn.textContent = "Quit";
+          quitBtn.onclick = () => { closeModal("aiModal"); openGroupActionModal(g.id); };
+          actions.appendChild(quitBtn);
+        } else {
+          const joinBtn = document.createElement("button");
+          joinBtn.className = "btn-primary btn-sm";
+          joinBtn.type = "button";
+          joinBtn.textContent = "Join";
+          joinBtn.onclick = () => { closeModal("aiModal"); openGroupActionModal(g.id); };
+          actions.appendChild(joinBtn);
+        }
+        row.appendChild(left);
+        row.appendChild(actions);
+        container.appendChild(row);
+      }
+    }
+
+    function selectAiAdvisorMode(mode) {
+      activeAiMode = mode;
+      const matchPanel = document.getElementById("aiMatchPanel");
+      const planPanel = document.getElementById("aiPlanPanel");
+      const matchBtn = document.getElementById("aiChoiceMatchBtn");
+      const planBtn = document.getElementById("aiChoicePlanBtn");
+      setBanner("aiAdvisorMsg", "", "info");
+      const isMatch = mode === "match";
+      const isPlan = mode === "plan";
+      if (matchPanel) matchPanel.style.display = isMatch ? "block" : "none";
+      if (planPanel) planPanel.style.display = isPlan ? "block" : "none";
+      if (matchBtn) matchBtn.classList.toggle("active", isMatch);
+      if (planBtn) planBtn.classList.toggle("active", isPlan);
+      if (isMatch) renderAiMatchedGroups();
+    }
+
+    function openAiAdvisorHub() {
+      selectAiAdvisorMode(null);
+      openModal("aiModal");
+    }
+
+    function handleAiPrefsInput() {
+      if (activeAiMode === "match") renderAiMatchedGroups();
+    }
+
+    function parseBlueprintFromPrefs(rawPrefs) {
+      const parts = String(rawPrefs || "Web Programming, evenings, intermediate")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const topic = parts[0] || "Study Cohort";
+      const when = parts[1] || "Thu 18:00";
+      const levelOrPlace = parts[2] ? ("Study Room · " + parts[2]) : "Main Library · Room 204";
+      const groupName = topic + " Focus Group";
+      return { groupName, people: 6, place: levelOrPlace, when };
+    }
+
+    function transferBlueprintToCreateGroup() {
+      const rawPrefs = document.getElementById("prefsInput")?.value || "";
+      const bp = parseBlueprintFromPrefs(rawPrefs);
+      closeModal("aiModal");
+      openStudyGroupsHub();
+      selectStudyGroupMode("create");
+      const nameEl = document.getElementById("groupName");
+      const peopleEl = document.getElementById("groupPeople");
+      const placeEl = document.getElementById("groupPlace");
+      const timeEl = document.getElementById("groupTime");
+      if (nameEl) nameEl.value = bp.groupName;
+      if (peopleEl) peopleEl.value = String(bp.people);
+      if (placeEl) placeEl.value = bp.place;
+      if (timeEl) timeEl.value = bp.when;
+      setBanner("groupMsg", "Blueprint loaded into Create New Study Group. Review and click Create Group.", "info");
+    }
+
     function applyPreset(text) {
       const p = document.getElementById("prefsInput");
       if (p) p.value = text;
-      getRecommendations();
+      if (activeAiMode === "match") {
+        renderAiMatchedGroups();
+      } else {
+        selectAiAdvisorMode("plan");
+        getRecommendations();
+      }
     }
 
     document.addEventListener("click", (e) => {
@@ -633,6 +809,7 @@ function renderHomePage(user) {
         e.preventDefault();
         const modalId = card.getAttribute("data-modal");
         if (modalId === "groupsModal") openStudyGroupsHub();
+        else if (modalId === "aiModal") openAiAdvisorHub();
         else openModal(modalId);
         return;
       }
@@ -986,8 +1163,10 @@ function renderHomePage(user) {
       try {
         const res = await fetch("/api/recommendations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preferences }) });
         const data = await res.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || data?.recommendation || data?.message || "Recommendations received.";
-        if (formattedEl) formattedEl.textContent = String(text);
+        const bp = parseBlueprintFromPrefs(preferences);
+        const aiSummary = formatAiPayload(data);
+        const combined = aiSummary + "\n\nSuggested Group Draft:\n• Name: " + bp.groupName + "\n• People: " + bp.people + "\n• Study place: " + bp.place + "\n• When: " + bp.when;
+        if (formattedEl) formattedEl.textContent = combined;
       } catch { if (formattedEl) formattedEl.textContent = "Could not load recommendations right now."; }
     }
 
