@@ -491,7 +491,42 @@ function renderHomePage(user) {
     let activeModalGroupId = 0;
     let pendingActionType = "";
 
-    function getActiveIdentity() {
+    function isUserSignedInNow() {
+  try {
+    if (typeof CURRENT_USER_EMAIL === "string" && CURRENT_USER_EMAIL.trim()) return true;
+  } catch {}
+  try {
+    if (typeof currentUser !== "undefined" && currentUser && (currentUser.email || currentUser.username || currentUser.id)) return true;
+  } catch {}
+  try {
+    const raw = localStorage.getItem(typeof STORAGE_USER_KEY !== "undefined" ? STORAGE_USER_KEY : "sgm_remembered_user_v1");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && (parsed.email || parsed.username || parsed.id)) return true;
+    }
+  } catch {}
+  return false;
+}
+
+function showLoginRequiredNotice(preferredId) {
+  const msg = "Please log in first to create a group, join a group, or leave a group.";
+  const ids = [preferredId, "groupMsg", "actionModalMsg", "authMsg"].filter(Boolean);
+  for (const id of ids) {
+    const el = document.getElementById(id);
+    if (el) {
+      if (typeof setBanner === "function") {
+        setBanner(id, msg, "error");
+      } else {
+        el.textContent = msg;
+        el.style.display = "block";
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+function getActiveIdentity() {
       let remembered = { name: "", email: "" };
       try {
         const raw = localStorage.getItem(STORAGE_USER_KEY);
@@ -732,6 +767,8 @@ function rankGroupsByPrefixThenMatch(groups, query) {
 }
 
 function openGroupActionModal(groupId) {
+  if (!isUserSignedInNow()) { showLoginRequiredNotice("groupMsg"); return; }
+
       const g = allGroupsCache.find((item) => Number(item.id) === Number(groupId));
       if (!g) return;
       refreshIdentityUi();
@@ -773,6 +810,8 @@ function openGroupActionModal(groupId) {
     }
 
     function prepareConfirm(type) {
+  if (!isUserSignedInNow()) { showLoginRequiredNotice("actionModalMsg"); return; }
+
       pendingActionType = type;
       const box = document.getElementById("confirmStepBox");
       const hint = document.getElementById("confirmActionHint");
@@ -789,6 +828,8 @@ function openGroupActionModal(groupId) {
     }
 
     async function executeConfirmedAction() {
+  if (!isUserSignedInNow()) { showLoginRequiredNotice("actionModalMsg"); return; }
+
       const val = (document.getElementById("confirmActionInput")?.value || "").trim().toUpperCase();
       if (val !== "CONFIRM") {
         setBanner("actionModalMsg", "Please type CONFIRM in the box first.", "error");
@@ -993,6 +1034,8 @@ function openGroupActionModal(groupId) {
     }
 
     async function createNewGroup() {
+  if (!isUserSignedInNow()) { showLoginRequiredNotice("groupMsg"); return; }
+
       setBanner("groupMsg", "Creating study group...", "info");
       const title = (document.getElementById("groupName")?.value || "").trim();
       const max_capacity = Number(document.getElementById("groupPeople")?.value);
