@@ -797,7 +797,7 @@ function openGroupActionModal(groupId) {
       };
       addField("Subject / Place", g.subject || "General", false);
       addField("When", getMeetingTime(g), false);
-      addField("People", membersCount + " taken · " + freeSeats + " free (of " + capCount + ")", false);
+      const _mModal = typeof formatMembersList === "function" ? formatMembersList(g) : ""; addField("People", membersCount + " taken · " + freeSeats + " free (of " + capCount + ")" + (_mModal && _mModal !== "No members listed yet" ? " · Members: " + _mModal : ""), false);
       addField("Member", getActiveIdentity().label + (joined ? " (In group)" : " (Not in group)"), false);
       addField("Members", formatMembersList(g), true);
       detailsEl.appendChild(grid);
@@ -901,7 +901,7 @@ function openGroupActionModal(groupId) {
         const capText = document.createElement("div");
         capText.className = "capacity-text";
         const leftSpan = document.createElement("span");
-        leftSpan.textContent = membersCount + "/" + (capCount || "∞") + " taken";
+        const _mList = typeof formatMembersList === "function" ? formatMembersList(g) : ""; leftSpan.textContent = membersCount + "/" + (capCount || "∞") + " taken" + (_mList && _mList !== "No members listed yet" ? " (" + _mList + ")" : "");
         const rightSpan = document.createElement("span");
         rightSpan.textContent = freeSeats + " free";
         capText.appendChild(leftSpan);
