@@ -472,7 +472,7 @@ function renderHomePage(user) {
   <div id="aiModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="AI Advisor Window">
     <div class="modal-panel">
       <div class="popover-head"><span class="popover-title">AI Advisor</span><button class="popover-close" type="button" aria-label="Close window" onclick="closeModal('aiModal')">&times;</button></div>
-      <div class="field-block"><input id="prefsInput" type="text" placeholder="Topic, schedule, or study level" aria-label="Study preferences" /><div id="aiSuggestBox" class="ai-suggest-box" role="listbox" aria-label="Matching study groups"></div><span class="field-hint">Example: Web Programming, evenings, intermediate.</span></div>
+      <div class="field-block"><input id="prefsInput" type="text" placeholder="Topic, schedule, or study level" aria-label="Study preferences" /><div id="aiSuggestBox" class="ai-suggest-box" role="listbox" aria-label="Matching study groups"></div><span class="field-hint">Type a group name, ID, or topic from your study groups.</span></div>
       <div class="chip-row">
         <button class="chip-btn" type="button" onclick="applyPreset('Web Programming, evenings, intermediate')">Web Programming</button>
         <button class="chip-btn" type="button" onclick="applyPreset('Databases & SQL, weekend lab, beginner')">Databases &amp; SQL</button>
@@ -1159,7 +1159,105 @@ function buildGroundedGroupNode(group, advisorText, sourceLabel) {
   card.appendChild(actions);
   return card;
 }
+function syncAiGroupChips() {
+  const chipRow = document.getElementById('aiGroupChips');
+  if (!chipRow) return;
+  chipRow.innerHTML = '';
+  const list = Array.isArray(window.allGroupsCache) ? window.allGroupsCache : (typeof allGroupsCache !== 'undefined' && Array.isArray(allGroupsCache) ? allGroupsCache : []);
+  list.slice(0, 6).forEach((g) => {
+    const label = String(g?.title || g?.name || g?.subject || ('Group #' + g?.id)).trim();
+    if (!label) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chip-btn';
+    btn.textContent = label;
+    btn.addEventListener('click', () => {
+      const input = document.getElementById('prefsInput');
+      if (input) input.value = label;
+      if (typeof selectedAiGroup !== 'undefined') { selectedAiGroup = g; }
+      window.selectedAiGroup = g;
+      if (typeof getRecommendations === 'function') getRecommendations();
+    });
+    chipRow.appendChild(btn);
+  });
+}
+function openSpecificGroupCard(group) {
+  if (!group) return;
+  if (typeof closeModal === 'function') closeModal('aiModal');
+  for (const fnName of ['openGroupModal', 'openGroupDetail', 'showGroupCard', 'openGroupCard', 'selectGroupForDetails']) {
+    if (typeof window[fnName] === 'function') {
+      window[fnName](group.id ?? group);
+      return;
+    }
+  }
+  if (typeof openModal === 'function') openModal('groupsModal');
+  if (typeof selectStudyGroupMode === 'function') selectStudyGroupMode('membership');
+  const searchInput = document.getElementById('membershipQuery') || document.getElementById('groupSearchInput') || document.getElementById('searchGroupInput');
+  if (searchInput) {
+    searchInput.value = String(group.title || group.id || '');
+    searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  const targetEl = document.querySelector('[data-group-id="' + String(group.id) + '"]');
+  if (targetEl) {
+    targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    targetEl.click();
+  }
+}
+function getRealMeetingTime(group) {
+  const val = group?.meeting_time || group?.meetingTime || group?.schedule || group?.time || '';
+  return String(val).trim() || 'Not specified in group record';
+}
+function getRealMeetingPlace(group) {
+  const val = group?.meeting_place || group?.place || group?.location || group?.room || '';
+  return String(val).trim() || 'Not specified in group record';
+}
+function getRealMembershipStatus(group) {
+  if (!group) return 'Unknown';
+  if (typeof isUserJoined === 'function') return isUserJoined(group) ? 'Yes (Joined)' : 'No (Not joined)';
+  if (typeof isMember === 'function') return isMember(group.id) ? 'Yes (Joined)' : 'No (Not joined)';
+  return 'Not joined';
+}
+function getSeatSummary(group) {
+  const current = Number(group?.member_count ?? group?.current_members ?? 0);
+  const max = Number(group?.max_capacity ?? group?.capacity ?? 0);
+  if (max > 0) return current + '/' + max + ' (' + Math.max(0, max - current) + ' free)';
+  return String(current) + ' members';
+}
+function buildGroundedGroupNode(group, advisorText, sourceLabel) {
+  const card = document.createElement('div');
+  card.className = 'ai-result-card';
+  const heading = document.createElement('div');
+  heading.className = 'ai-result-title';
+  heading.textContent = '#' + String(group.id) + ' · ' + String(group.title || 'Study Group');
+  card.appendChild(heading);
+  const grid = document.createElement('div');
+  grid.className = 'ai-info-grid';
+  const lines = [
+    'Membership: ' + getRealMembershipStatus(group),
+    'Meeting time: ' + getRealMeetingTime(group),
+    'Meeting place: ' + getRealMeetingPlace(group),
+    'Subject: ' + String(group.subject || 'Not specified') + ' · Seats: ' + getSeatSummary(group),
+    'Guidance (' + sourceLabel + '): ' + advisorText
+  ];
+  lines.forEach((txt) => {
+    const row = document.createElement('div');
+    row.textContent = txt;
+    grid.appendChild(row);
+  });
+  card.appendChild(grid);
+  const actions = document.createElement('div');
+  actions.className = 'ai-result-actions';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'primary-btn';
+  btn.textContent = 'Open Group Card';
+  btn.addEventListener('click', () => openSpecificGroupCard(group));
+  actions.appendChild(btn);
+  card.appendChild(actions);
+  return card;
+}
 window.getRecommendations = async function getRecommendations() {
+  syncAiGroupChips();
   const outEl = document.getElementById('aiFormatted') || document.getElementById('formattedOutput');
   const box = document.getElementById('aiSuggestBox');
   if (box) { box.style.display = 'none'; box.innerHTML = ''; }
@@ -1196,20 +1294,12 @@ window.getRecommendations = async function getRecommendations() {
     h.textContent = query ? ('No group found matching "' + query + '"') : 'No study groups available yet';
     const b = document.createElement('div');
     b.textContent = advisorText + ' Open Study Groups to create or browse cohorts.';
-    const actions = document.createElement('div');
-    actions.className = 'ai-result-actions';
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'primary-btn';
-    btn.textContent = 'Open Study Groups';
-    btn.addEventListener('click', () => { closeModal('aiModal'); openModal('groupsModal'); });
-    actions.appendChild(btn);
     card.appendChild(h);
     card.appendChild(b);
-    card.appendChild(actions);
     outEl.appendChild(card);
   }
 }
+setTimeout(() => { try { syncAiGroupChips(); } catch {} }, 300);
 
     refreshIdentityUi();
     loadGroups();
