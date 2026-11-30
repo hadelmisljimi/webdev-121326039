@@ -1056,7 +1056,7 @@ function pickSuggestionGroup(groupId) {
   if (inputEl) inputEl.value = group.title || String(group.id);
   const box = document.getElementById('aiSuggestBox');
   if (box) { box.style.display = 'none'; box.innerHTML = ''; }
-  const formattedEl = document.getElementById('formattedOutput');
+  const formattedEl = (document.getElementById('aiFormatted') || document.getElementById('formattedOutput'));
   if (formattedEl) {
     formattedEl.innerHTML = '';
     formattedEl.appendChild(makeGroupCardNode(group, 'Review lecture notes and practice problems before the session.'));
@@ -1107,18 +1107,18 @@ if (prefsInputNode) {
   prefsInputNode.addEventListener('focus', (e) => { if (e.target.value.trim()) showLiveSuggestions(e.target.value); });
 }
 window.getRecommendations = async function getRecommendations() {
-  const formattedEl = document.getElementById('formattedOutput');
+  const outEl = document.getElementById('aiFormatted') || (document.getElementById('aiFormatted') || document.getElementById('formattedOutput'));
   const box = document.getElementById('aiSuggestBox');
   if (box) { box.style.display = 'none'; box.innerHTML = ''; }
   const preferences = (document.getElementById('prefsInput')?.value || 'Web Programming').trim();
-  if (formattedEl) {
-    formattedEl.innerHTML = '';
+  if (outEl) {
+    outEl.innerHTML = '';
     const loading = document.createElement('div');
     loading.className = 'ai-result-card';
-    loading.textContent = 'Loading recommendations for ' + preferences + '...';
-    formattedEl.appendChild(loading);
+    loading.textContent = 'Checking group details and study recommendations for ' + preferences + '...';
+    outEl.appendChild(loading);
   }
-  let aiNote = 'Focus on core concepts first, solve 2-3 practice problems, and check your meeting schedule.';
+  let aiNote = 'Focus on core concepts first, solve practice tasks, and join your cohort session on time.';
   try {
     const res = await fetch('/api/recommendations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ preferences }) });
     const data = await res.json();
@@ -1126,24 +1126,24 @@ window.getRecommendations = async function getRecommendations() {
     const msg = data?.fallback ? '' : (data?.recommendation ?? data?.message ?? '');
     if (typeof cand === 'string' && cand.trim()) aiNote = cand.trim();
     else if (typeof msg === 'string' && msg.trim()) aiNote = msg.trim();
-  } catch { aiNote = 'Showing local group details and study guidance.'; }
-  const matches = searchGroupsByQuery(preferences);
-  const targetGroup = selectedAiGroup || matches[0] || null;
-  if (!formattedEl) return;
-  formattedEl.innerHTML = '';
-  if (targetGroup) {
-    formattedEl.appendChild(makeGroupCardNode(targetGroup, aiNote));
+  } catch { aiNote = 'Showing local group schedule, membership status, and study guidance.'; }
+  const matches = typeof searchGroupsByQuery === 'function' ? searchGroupsByQuery(preferences) : [];
+  const targetGroup = (typeof selectedAiGroup !== 'undefined' && selectedAiGroup) ? selectedAiGroup : (matches[0] || null);
+  if (!outEl) return;
+  outEl.innerHTML = '';
+  if (targetGroup && typeof makeGroupCardNode === 'function') {
+    outEl.appendChild(makeGroupCardNode(targetGroup, aiNote));
   } else {
     const card = document.createElement('div');
     card.className = 'ai-result-card';
     const h = document.createElement('div');
     h.className = 'ai-result-title';
-    h.textContent = 'Study Recommendation: ' + preferences;
+    h.textContent = 'Study Plan for ' + preferences;
     const b = document.createElement('div');
     b.textContent = aiNote;
     card.appendChild(h);
     card.appendChild(b);
-    formattedEl.appendChild(card);
+    outEl.appendChild(card);
   }
 }
 
