@@ -7,7 +7,7 @@ import {
   getGroupById,
   createGroup,
   joinGroup,
-  leaveGroup,
+  leaveGroup, deleteGroup,
 } from './services/groupService.js';
 import { getStudyRecommendations } from './services/aiService.js';
 
@@ -862,6 +862,37 @@ function openGroupActionModal(groupId) {
       }
     }
 
+    
+function canDeleteStudyGroupNow() {
+  try {
+    const email = (typeof getActiveIdentity === "function" ? getActiveIdentity()?.email : "") || CURRENT_USER_EMAIL || "";
+    return String(email).trim().toLowerCase() === "hadelmislimi@gmail.com";
+  } catch {
+    return false;
+  }
+}
+
+async function handleDeleteGroupCard(groupId, ev) {
+  if (ev) ev.stopPropagation();
+  if (!isUserSignedInNow()) { showLoginRequiredNotice("groupMsg"); return; }
+  if (!canDeleteStudyGroupNow()) {
+    setBanner("groupMsg", "Only hadelmislimi@gmail.com can delete groups.", "error");
+    return;
+  }
+  try {
+    const res = await fetch("/api/groups/" + Number(groupId), { method: "DELETE" });
+    const data = await res.json();
+    if (res.ok) {
+      setBanner("groupMsg", data.message || ("Deleted group #" + groupId + "."), "success");
+      await loadGroups();
+    } else {
+      setBanner("groupMsg", data.error || "Could not delete group.", "error");
+    }
+  } catch {
+    setBanner("groupMsg", "Network error while deleting group.", "error");
+  }
+}
+
     function renderAllGroupsSection(groups) {
       const container = document.getElementById("allGroupsList");
       if (!container) return;
@@ -931,6 +962,14 @@ function openGroupActionModal(groupId) {
           joinBtn.textContent = "Join";
           joinBtn.onclick = () => openGroupActionModal(g.id);
           actions.appendChild(joinBtn);
+          if (canDeleteStudyGroupNow()) {
+            const delBtn = document.createElement("button");
+            delBtn.className = "btn-danger-soft btn-sm";
+            delBtn.type = "button";
+            delBtn.textContent = "Delete";
+            delBtn.onclick = (ev) => handleDeleteGroupCard(g.id, ev);
+            actions.appendChild(delBtn);
+          }
         }
         card.appendChild(main);
         card.appendChild(side);
@@ -986,6 +1025,14 @@ function openGroupActionModal(groupId) {
           joinBtn.textContent = "Join";
           joinBtn.onclick = () => openGroupActionModal(g.id);
           actions.appendChild(joinBtn);
+          if (canDeleteStudyGroupNow()) {
+            const delBtn = document.createElement("button");
+            delBtn.className = "btn-danger-soft btn-sm";
+            delBtn.type = "button";
+            delBtn.textContent = "Delete";
+            delBtn.onclick = (ev) => handleDeleteGroupCard(g.id, ev);
+            actions.appendChild(delBtn);
+          }
         }
         row.appendChild(left);
         row.appendChild(actions);
@@ -1498,6 +1545,30 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         message: 'Left study group / Напуснахте групата',
         group: updatedGroup,
+      });
+    }
+
+        // Delete study group (only hadelmislimi@gmail.com)
+    if (req.method === 'DELETE' && /^\/api\/groups\/\d+$/.test(url.pathname)) {
+      if (!session?.user) {
+        return sendJson(res, 401, {
+          error: 'Unauthorized / Неоторизиран достъп',
+        });
+      }
+      const userEmail = String(session.user.email || '').trim().toLowerCase();
+      if (userEmail !== 'hadelmislimi@gmail.com') {
+        return sendJson(res, 403, {
+          error: 'Forbidden / Само администратор може да изтрива групи',
+        });
+      }
+      const groupId = Number(url.pathname.split('/')[3]);
+      const deleted = await deleteGroup(groupId);
+      if (!deleted) {
+        return sendJson(res, 404, { error: 'Group not found / Групата не е намерена' });
+      }
+      return sendJson(res, 200, {
+        message: 'Deleted study group / Групата е изтрита',
+        deletedId: groupId,
       });
     }
 

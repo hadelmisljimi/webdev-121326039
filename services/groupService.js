@@ -253,3 +253,29 @@ export async function leaveGroup(groupId, userId) {
 
   return await getGroupById(normalizedGroupId);
 }
+// Delete a study group by ID / Изтриване на учебна група по ID
+export async function deleteGroup(groupId) {
+  await ensureStudyGroupsTable();
+  const normalizedGroupId = Number(groupId);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const existing = await client.query(
+      "SELECT id FROM study_groups WHERE id = $1",
+      [normalizedGroupId]
+    );
+    if (existing.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return false;
+    }
+    await client.query("DELETE FROM group_members WHERE group_id = $1", [normalizedGroupId]);
+    await client.query("DELETE FROM study_groups WHERE id = $1", [normalizedGroupId]);
+    await client.query("COMMIT");
+    return true;
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
