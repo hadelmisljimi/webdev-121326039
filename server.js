@@ -968,10 +968,13 @@ function openGroupActionModal(groupId) {
   const rawQuery = String(input?.value || "").trim();
   const list = Array.isArray(allGroupsCache) ? allGroupsCache : (Array.isArray(window.allGroupsCache) ? window.allGroupsCache : []);
   const filtered = rawQuery ? rankGroupsByPrefixThenMatch(list, rawQuery) : list.slice();
-  if (typeof renderGroupCards === "function") {
+  if (typeof renderFilterMatches === "function") {
+    renderFilterMatches(filtered);
+  } else if (typeof renderGroupCards === "function") {
     renderGroupCards(filtered);
-  } else if (typeof renderAllGroupsSection === "function") {
-    renderAllGroupsSection(filtered);
+  }
+  if (typeof allGroupsCache !== "undefined" && Array.isArray(allGroupsCache) && typeof renderAllGroupsSection === "function") {
+    renderAllGroupsSection(allGroupsCache);
   }
 }
 
