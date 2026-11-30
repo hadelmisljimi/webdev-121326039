@@ -1106,43 +1106,107 @@ if (prefsInputNode) {
   prefsInputNode.addEventListener('input', (e) => { selectedAiGroup = null; showLiveSuggestions(e.target.value); });
   prefsInputNode.addEventListener('focus', (e) => { if (e.target.value.trim()) showLiveSuggestions(e.target.value); });
 }
+function getRealMeetingTime(group) {
+  const val = group?.meeting_time || group?.meetingTime || group?.schedule || group?.time || '';
+  return String(val).trim() || 'Not specified in group record';
+}
+function getRealMeetingPlace(group) {
+  const val = group?.meeting_place || group?.place || group?.location || group?.room || '';
+  return String(val).trim() || 'Not specified in group record';
+}
+function getRealMembershipStatus(group) {
+  if (!group) return 'Unknown';
+  if (typeof isUserJoined === 'function') return isUserJoined(group) ? 'Yes (Joined)' : 'No (Not joined)';
+  if (typeof isMember === 'function') return isMember(group.id) ? 'Yes (Joined)' : 'No (Not joined)';
+  return 'Not joined';
+}
+function getSeatSummary(group) {
+  const current = Number(group?.member_count ?? group?.current_members ?? 0);
+  const max = Number(group?.max_capacity ?? group?.capacity ?? 0);
+  if (max > 0) return current + '/' + max + ' (' + Math.max(0, max - current) + ' free)';
+  return String(current) + ' members';
+}
+function buildGroundedGroupNode(group, advisorText, sourceLabel) {
+  const card = document.createElement('div');
+  card.className = 'ai-result-card';
+  const heading = document.createElement('div');
+  heading.className = 'ai-result-title';
+  heading.textContent = '#' + String(group.id) + ' · ' + String(group.title || 'Study Group');
+  card.appendChild(heading);
+  const grid = document.createElement('div');
+  grid.className = 'ai-info-grid';
+  const lines = [
+    'Membership: ' + getRealMembershipStatus(group),
+    'Meeting time: ' + getRealMeetingTime(group),
+    'Meeting place: ' + getRealMeetingPlace(group),
+    'Subject: ' + String(group.subject || 'Not specified') + ' · Seats: ' + getSeatSummary(group),
+    'Guidance (' + sourceLabel + '): ' + advisorText
+  ];
+  lines.forEach((txt) => {
+    const row = document.createElement('div');
+    row.textContent = txt;
+    grid.appendChild(row);
+  });
+  card.appendChild(grid);
+  const actions = document.createElement('div');
+  actions.className = 'ai-result-actions';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'primary-btn';
+  btn.textContent = 'Open in Study Groups';
+  btn.addEventListener('click', () => jumpToStudyGroups(group));
+  actions.appendChild(btn);
+  card.appendChild(actions);
+  return card;
+}
 window.getRecommendations = async function getRecommendations() {
-  const outEl = document.getElementById('aiFormatted') || (document.getElementById('aiFormatted') || document.getElementById('formattedOutput'));
+  const outEl = document.getElementById('aiFormatted') || document.getElementById('formattedOutput');
   const box = document.getElementById('aiSuggestBox');
   if (box) { box.style.display = 'none'; box.innerHTML = ''; }
-  const preferences = (document.getElementById('prefsInput')?.value || 'Web Programming').trim();
+  const query = (document.getElementById('prefsInput')?.value || '').trim();
   if (outEl) {
     outEl.innerHTML = '';
     const loading = document.createElement('div');
     loading.className = 'ai-result-card';
-    loading.textContent = 'Checking group details and study recommendations for ' + preferences + '...';
+    loading.textContent = query ? ('Checking matching groups and study guidance for "' + query + '"...') : 'Checking study groups and recommendations...';
     outEl.appendChild(loading);
   }
-  let aiNote = 'Focus on core concepts first, solve practice tasks, and join your cohort session on time.';
+  let advisorText = 'Fallback mode: AI provider is unavailable or unconfigured; showing grounded group data and a basic study checklist.';
+  let sourceLabel = 'fallback';
   try {
-    const res = await fetch('/api/recommendations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ preferences }) });
+    const res = await fetch('/api/recommendations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ preferences: query || 'Study groups' }) });
     const data = await res.json();
     const cand = data?.candidates?.[0]?.content?.parts?.[0]?.text;
     const msg = data?.fallback ? '' : (data?.recommendation ?? data?.message ?? '');
-    if (typeof cand === 'string' && cand.trim()) aiNote = cand.trim();
-    else if (typeof msg === 'string' && msg.trim()) aiNote = msg.trim();
-  } catch { aiNote = 'Showing local group schedule, membership status, and study guidance.'; }
-  const matches = typeof searchGroupsByQuery === 'function' ? searchGroupsByQuery(preferences) : [];
+    if (typeof cand === 'string' && cand.trim()) { advisorText = cand.trim(); sourceLabel = 'AI model'; }
+    else if (typeof msg === 'string' && msg.trim()) { advisorText = msg.trim(); sourceLabel = 'AI service'; }
+    else if (data?.fallback && data?.message) { advisorText = String(data.message) + ' — using local group records and fallback checklist.'; sourceLabel = 'fallback'; }
+  } catch { advisorText = 'Fallback mode: could not reach /api/recommendations; showing local group records.'; sourceLabel = 'fallback'; }
+  const matches = typeof searchGroupsByQuery === 'function' ? searchGroupsByQuery(query) : [];
   const targetGroup = (typeof selectedAiGroup !== 'undefined' && selectedAiGroup) ? selectedAiGroup : (matches[0] || null);
   if (!outEl) return;
   outEl.innerHTML = '';
-  if (targetGroup && typeof makeGroupCardNode === 'function') {
-    outEl.appendChild(makeGroupCardNode(targetGroup, aiNote));
+  if (targetGroup) {
+    outEl.appendChild(buildGroundedGroupNode(targetGroup, advisorText, sourceLabel));
   } else {
     const card = document.createElement('div');
     card.className = 'ai-result-card';
     const h = document.createElement('div');
     h.className = 'ai-result-title';
-    h.textContent = 'Study Plan for ' + preferences;
+    h.textContent = query ? ('No group found matching "' + query + '"') : 'No study groups available yet';
     const b = document.createElement('div');
-    b.textContent = aiNote;
+    b.textContent = advisorText + ' Open Study Groups to create or browse cohorts.';
+    const actions = document.createElement('div');
+    actions.className = 'ai-result-actions';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'primary-btn';
+    btn.textContent = 'Open Study Groups';
+    btn.addEventListener('click', () => { closeModal('aiModal'); openModal('groupsModal'); });
+    actions.appendChild(btn);
     card.appendChild(h);
     card.appendChild(b);
+    card.appendChild(actions);
     outEl.appendChild(card);
   }
 }
