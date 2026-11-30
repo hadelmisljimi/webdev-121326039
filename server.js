@@ -986,29 +986,7 @@ function renderHomePage(user) {
       try {
         const res = await fetch("/api/recommendations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preferences }) });
         const data = await res.json();
-        function formatAiAdvisorOutput(payload) {
-        if (!payload) return "No recommendations returned.";
-        if (typeof payload === "string") return payload;
-        const candidateText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (typeof candidateText === "string" && candidateText.trim()) return candidateText.trim();
-        if (typeof payload.recommendation === "string" && payload.recommendation.trim()) return payload.recommendation.trim();
-        if (Array.isArray(payload.recommendations) && payload.recommendations.length) {
-          return payload.recommendations.map((item, i) => {
-            if (typeof item === "string") return (i + 1) + ". " + item;
-            const title = item?.title || item?.name || item?.topic || ("Item " + (i + 1));
-            const detail = item?.summary || item?.reason || item?.schedule || "";
-            return detail ? ((i + 1) + ". " + title + " — " + detail) : ((i + 1) + ". " + title);
-          }).join("\n");
-        }
-        if (payload.recommendation && typeof payload.recommendation === "object") {
-          return Object.entries(payload.recommendation)
-            .map(([k, v]) => k + ": " + (typeof v === "object" && v !== null ? JSON.stringify(v) : String(v)))
-            .join("\n");
-        }
-        if (typeof payload.message === "string" && payload.message.trim()) return payload.message.trim();
-        return JSON.stringify(payload, null, 2);
-      }
-      const text = formatAiAdvisorOutput(data);
+        const rawAi = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? data?.recommendation ?? data?.message ?? data; const text = typeof rawAi === "string" ? rawAi : (Array.isArray(rawAi) ? rawAi.map((x) => typeof x === "string" ? x : (x?.title || x?.topic || x?.summary || JSON.stringify(x))).join(" | ") : (rawAi && typeof rawAi === "object" ? Object.entries(rawAi).map(([k, v]) => k + ": " + (typeof v === "object" ? JSON.stringify(v) : String(v))).join(" | ") : "Recommendations received."));
         if (formattedEl) formattedEl.textContent = String(text);
       } catch { if (formattedEl) formattedEl.textContent = "Could not load recommendations right now."; }
     }
