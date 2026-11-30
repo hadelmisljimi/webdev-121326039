@@ -981,85 +981,89 @@ function renderHomePage(user) {
 
     let selectedAiGroup = null;
 function findMatchingGroups(query) {
-  const q = String(query || "").trim().toLowerCase();
+  const q = String(query || '').trim().toLowerCase();
   if (!q) return allGroupsCache.slice(0, 5);
   return allGroupsCache.filter((g) => {
-    const hay = (String(g.id || "") + " " + String(g.title || "") + " " + String(g.subject || "") + " " + getMeetingTime(g)).toLowerCase();
+    const hay = (String(g.id || '') + ' ' + String(g.title || '') + ' ' + String(g.subject || '') + ' ' + getMeetingTime(g)).toLowerCase();
     return hay.includes(q);
   }).slice(0, 6);
 }
 function renderAiSuggestions(query) {
-  const box = document.getElementById("aiSuggestBox");
+  const box = document.getElementById('aiSuggestBox');
   if (!box) return;
-  const q = String(query || "").trim();
-  if (!q) { box.style.display = "none"; box.innerHTML = ""; return; }
+  const q = String(query || '').trim();
+  if (!q) { box.style.display = 'none'; box.innerHTML = ''; return; }
   const matches = findMatchingGroups(q);
   if (!matches.length) {
-    box.style.display = "block";
-    box.innerHTML = "<div class=\"ai-suggest-meta\" style=\"padding:6px 8px;\">No existing group matches \"" + escapeHtml(q) + "\". You can still generate a study plan or create a new group in Study Groups.</div>";
+    box.style.display = 'block';
+    box.innerHTML = '<div class="ai-suggest-meta" style="padding:6px 8px;">No existing group matches ' + escapeHtml(q) + '. You can still get a study plan or create a group in Study Groups.</div>';
     return;
   }
-  box.style.display = "block";
+  box.style.display = 'block';
   box.innerHTML = matches.map((g) => {
     const freeSeats = Math.max(0, Number(g.max_capacity || 0) - Number(g.member_count ?? g.current_members ?? 0));
-    return "<button type=\"button\" class=\"ai-suggest-item\" onclick=\"selectAiGroupSuggestion(" + Number(g.id) + ")\">" +
-      "<div><div class=\"ai-suggest-title\">#" + escapeHtml(String(g.id)) + " · " + escapeHtml(g.title || "Untitled Group") + "</div>" +
-      "<div class=\"ai-suggest-meta\">" + escapeHtml(g.subject || "General") + " · " + escapeHtml(getMeetingTime(g)) + "</div></div>" +
-      "<span class=\"ai-suggest-badge\">" + freeSeats + " free</span></button>";
-  }).join("");
+    return '<button type="button" class="ai-suggest-item" onclick="selectAiGroupSuggestion(' + Number(g.id) + ')">' +
+      '<div><div class="ai-suggest-title">#' + escapeHtml(String(g.id)) + ' · ' + escapeHtml(g.title || 'Untitled Group') + '</div>' +
+      '<div class="ai-suggest-meta">' + escapeHtml(g.subject || 'General') + ' · ' + escapeHtml(getMeetingTime(g)) + '</div></div>' +
+      '<span class="ai-suggest-badge">' + freeSeats + ' free</span></button>';
+  }).join('');
 }
 function openGroupInStudyGroupsModal(group) {
-  closeModal("aiModal");
-  openModal("groupsModal");
-  if (typeof showGroupChoice === "function") showGroupChoice("join");
-  const searchInput = document.getElementById("groupLookupInput") || document.getElementById("joinGroupInput") || document.getElementById("groupFilterInput");
+  closeModal('aiModal');
+  openModal('groupsModal');
+  if (typeof showGroupChoice === 'function') showGroupChoice('join');
+  const searchInput = document.getElementById('groupLookupInput') || document.getElementById('joinGroupInput') || document.getElementById('groupFilterInput');
   if (searchInput && group) {
-    searchInput.value = group.title || String(group.id || "");
-    searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+    searchInput.value = group.title || String(group.id || '');
+    searchInput.dispatchEvent(new Event('input', { bubbles: true }));
   }
 }
 function selectAiGroupSuggestion(groupId) {
   const group = allGroupsCache.find((g) => Number(g.id) === Number(groupId));
   if (!group) return;
   selectedAiGroup = group;
-  const inputEl = document.getElementById("prefsInput");
+  const inputEl = document.getElementById('prefsInput');
   if (inputEl) inputEl.value = group.title || String(group.id);
-  const box = document.getElementById("aiSuggestBox");
-  if (box) box.style.display = "none";
-  const formattedEl = document.getElementById("formattedOutput");
-  const freeSeats = Math.max(0, Number(group.max_capacity || 0) - Number(group.member_count ?? group.current_members ?? 0));
+  const box = document.getElementById('aiSuggestBox');
+  if (box) box.style.display = 'none';
+  const formattedEl = document.getElementById('formattedOutput');
+  const freeSeats = Math.max(0, Number(group.max_capacity || 0) - Number(group.member_count ?? g.current_members ?? 0));
   if (formattedEl) {
-    formattedEl.innerHTML = "<div class=\"ai-result-card\">" +
-      "<div class=\"ai-result-title\">Selected Group: #" + escapeHtml(String(group.id)) + " · " + escapeHtml(group.title || "") + "</div>" +
-      "<div>Subject: <strong>" + escapeHtml(group.subject || "General") + "</strong> · Schedule: <strong>" + escapeHtml(getMeetingTime(group)) + "</strong> · Open spots: <strong>" + freeSeats + "</strong></div>" +
-      "<div class=\"ai-result-meta\" style=\"margin-top:6px;\">Recommended prep: review key lecture notes, solve 2-3 practice problems beforehand, and confirm your seat in Study Groups.</div>" +
-      "<div class=\"ai-result-actions\"><button type=\"button\" class=\"primary-btn\" onclick=\"openGroupInStudyGroupsModal(selectedAiGroup)\">Open in Study Groups</button></div></div>";
+    formattedEl.innerHTML = '<div class="ai-result-card">' +
+      '<div class="ai-result-title">Selected Group: #' + escapeHtml(String(group.id)) + ' · ' + escapeHtml(group.title || '') + '</div>' +
+      '<div>Subject: <strong>' + escapeHtml(group.subject || 'General') + '</strong> · Schedule: <strong>' + escapeHtml(getMeetingTime(group)) + '</strong> · Open spots: <strong>' + freeSeats + '</strong></div>' +
+      '<div style="margin-top:6px;color:#334155;">Study prep: review lecture notes, solve 2-3 practice tasks, and open the group in Study Groups to join or manage membership.</div>' +
+      '<div class="ai-result-actions"><button type="button" class="primary-btn" onclick="openGroupInStudyGroupsModal(selectedAiGroup)">Open in Study Groups</button></div></div>';
   }
 }
-const prefsInputEl = document.getElementById("prefsInput");
+const prefsInputEl = document.getElementById('prefsInput');
 if (prefsInputEl) {
-  prefsInputEl.addEventListener("input", (e) => { selectedAiGroup = null; renderAiSuggestions(e.target.value); });
-  prefsInputEl.addEventListener("focus", (e) => { if (e.target.value.trim()) renderAiSuggestions(e.target.value); });
+  prefsInputEl.addEventListener('input', (e) => { selectedAiGroup = null; renderAiSuggestions(e.target.value); });
+  prefsInputEl.addEventListener('focus', (e) => { if (e.target.value.trim()) renderAiSuggestions(e.target.value); });
 }
 async function getRecommendations() {
-  const formattedEl = document.getElementById("formattedOutput");
-  const box = document.getElementById("aiSuggestBox");
-  if (box) box.style.display = "none";
-  const preferences = (document.getElementById("prefsInput")?.value || "Web Programming").trim();
+  const formattedEl = document.getElementById('formattedOutput');
+  const box = document.getElementById('aiSuggestBox');
+  if (box) box.style.display = 'none';
+  const preferences = (document.getElementById('prefsInput')?.value || 'Web Programming').trim();
   const matches = findMatchingGroups(preferences);
-  if (formattedEl) formattedEl.innerHTML = "<div class=\"ai-result-card\">Generating recommendations for <strong>" + escapeHtml(preferences) + "</strong>...</div>";
+  if (formattedEl) formattedEl.innerHTML = '<div class="ai-result-card">Generating recommendations for <strong>' + escapeHtml(preferences) + '</strong>...</div>';
   try {
-    const res = await fetch("/api/recommendations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preferences }) });
+    const res = await fetch('/api/recommendations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ preferences }) });
     const data = await res.json();
     const rawCandidate = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    const rawMsg = data?.fallback ? "" : (data?.recommendation ?? data?.message ?? "");
-    const aiSummary = (typeof rawCandidate === "string" && rawCandidate.trim()) ? rawCandidate.trim() : ((typeof rawMsg === "string" && rawMsg.trim()) ? rawMsg.trim() : ("Study plan for " + preferences + ": start with core theory (40m), complete hands-on exercises (45m), and review questions with your cohort."));
+    const rawMsg = data?.fallback ? '' : (data?.recommendation ?? data?.message ?? '');
+    const aiSummary = (typeof rawCandidate === 'string' && rawCandidate.trim()) ? rawCandidate.trim() : ((typeof rawMsg === 'string' && rawMsg.trim()) ? rawMsg.trim() : ('Study plan for ' + preferences + ': start with core theory (40m), complete hands-on exercises (45m), and review questions with your cohort.'));
     const targetGroup = selectedAiGroup || matches[0] || null;
-    const matchesHtml = matches.length ? matches.map((g) => { const freeSeats = Math.max(0, Number(g.max_capacity || 0) - Number(g.member_count ?? g.current_members ?? 0)); return "<div style=\"margin-top:4px;\">• <button type=\"button\" style=\"background:none;border:none;color:#2563eb;font-weight:600;cursor:pointer;padding:0;text-decoration:underline;\" onclick=\"selectAiGroupSuggestion(" + Number(g.id) + ")\">#" + escapeHtml(String(g.id)) + " " + escapeHtml(g.title || "") + "</button> — " + escapeHtml(getMeetingTime(g)) + " (" + freeSeats + " free)</div>"; }).join("") : "<div style=\"margin-top:4px;color:#475569;\">No exact group match yet. You can create one in Study Groups.</div>";
-    const actionBtn = targetGroup ? "<div class=\"ai-result-actions\"><button type=\"button\" class=\"primary-btn\" onclick=\"openGroupInStudyGroupsModal(selectedAiGroup || findMatchingGroups(document.getElementById('prefsInput').value)[0])\">Open in Study Groups</button></div>" : "";
-    if (formattedEl) formattedEl.innerHTML = "<div class=\"ai-result-card\"><div class=\"ai-result-title\">Study Plan &amp; Group Matches</div><div>" + escapeHtml(aiSummary) + "</div><div style=\"margin-top:8px;font-weight:600;\">Matching Groups:</div>" + matchesHtml + actionBtn + "</div>";
+    const matchesHtml = matches.length ? matches.map((g) => { const freeSeats = Math.max(0, Number(g.max_capacity || 0) - Number(g.member_count ?? g.current_members ?? 0)); return '<div style="margin-top:4px;">• <button type="button" style="background:none;border:none;color:#2563eb;font-weight:600;cursor:pointer;padding:0;text-decoration:underline;" onclick="selectAiGroupSuggestion(' + Number(g.id) + ')">#' + escapeHtml(String(g.id)) + ' ' + escapeHtml(g.title || '') + '</button> — ' + escapeHtml(getMeetingTime(g)) + ' (' + freeSeats + ' free)</div>'; }).join('') : '<div style="margin-top:4px;color:#475569;">No exact group match yet. You can create one in Study Groups.</div>';
+    const actionBtn = targetGroup ? '<div class="ai-result-actions"><button type="button" class="primary-btn" id="aiOpenGroupBtn">Open in Study Groups</button></div>' : '';
+    if (formattedEl) {
+      formattedEl.innerHTML = '<div class="ai-result-card"><div class="ai-result-title">Study Plan &amp; Group Matches</div><div>' + escapeHtml(aiSummary) + '</div><div style="margin-top:8px;font-weight:600;">Matching Groups:</div>' + matchesHtml + actionBtn + '</div>';
+      const openBtn = document.getElementById('aiOpenGroupBtn');
+      if (openBtn && targetGroup) openBtn.onclick = () => openGroupInStudyGroupsModal(selectedAiGroup || targetGroup);
+    }
   } catch {
-    if (formattedEl) formattedEl.innerHTML = "<div class=\"ai-result-card\">Could not load recommendations right now.</div>";
+    if (formattedEl) formattedEl.innerHTML = '<div class="ai-result-card">Could not load recommendations right now.</div>';
   }
 }
     refreshIdentityUi();
