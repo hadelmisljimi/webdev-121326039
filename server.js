@@ -893,6 +893,28 @@ async function handleDeleteGroupCard(groupId, ev) {
   }
 }
 
+    function showCardLoginNotice(cardEl, ev) {
+      if (ev) ev.stopPropagation();
+      if (!cardEl) return;
+      let notice = cardEl.querySelector(".inline-login-notice");
+      if (!notice) {
+        notice = document.createElement("div");
+        notice.className = "inline-login-notice";
+        notice.setAttribute("role", "status");
+        notice.setAttribute("aria-live", "polite");
+        notice.style.flexBasis = "100%";
+        notice.style.marginTop = "8px";
+        notice.style.padding = "8px 12px";
+        notice.style.borderRadius = "8px";
+        notice.style.background = "#fef2f2";
+        notice.style.color = "#991b1b";
+        notice.style.border = "1px solid #fecaca";
+        notice.style.fontSize = "0.9rem";
+        cardEl.appendChild(notice);
+      }
+      notice.textContent = "Please log in first to join or open a study group.";
+    }
+
     function renderAllGroupsSection(groups) {
       const container = document.getElementById("allGroupsList");
       if (!container) return;
@@ -913,7 +935,14 @@ async function handleDeleteGroupCard(groupId, ev) {
         const joined = isUserJoined(g);
         const card = document.createElement("div");
         card.className = "cohort-card";
-        card.onclick = () => { if (!isUserSignedInNow()) { showLoginRequiredNotice("groupMsg"); return; } openGroupActionModal(g.id); };
+        card.style.flexWrap = "wrap";
+        card.onclick = (ev) => {
+          if (!isUserSignedInNow()) {
+            showCardLoginNotice(card, ev);
+            return;
+          }
+          openGroupActionModal(g.id);
+        };
         const main = document.createElement("div");
         main.className = "cohort-main";
         const titleDiv = document.createElement("div");
@@ -968,7 +997,13 @@ async function handleDeleteGroupCard(groupId, ev) {
           joinBtn.className = "btn-primary btn-sm";
           joinBtn.type = "button";
           joinBtn.textContent = "Join";
-          joinBtn.onclick = () => { if (!isUserSignedInNow()) { showLoginRequiredNotice("groupMsg"); return; } openGroupActionModal(g.id); };
+          joinBtn.onclick = (ev) => {
+            if (!isUserSignedInNow()) {
+              showCardLoginNotice(card, ev);
+              return;
+            }
+            openGroupActionModal(g.id);
+          };
           actions.appendChild(joinBtn);
           if (canDeleteStudyGroupNow()) {
             const delBtn = document.createElement("button");
