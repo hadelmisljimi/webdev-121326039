@@ -913,7 +913,7 @@ async function handleDeleteGroupCard(groupId, ev) {
         const joined = isUserJoined(g);
         const card = document.createElement("div");
         card.className = "cohort-card";
-        card.onclick = () => openGroupActionModal(g.id);
+        card.onclick = () => { if (!isUserSignedInNow()) { showLoginRequiredNotice("groupMsg"); return; } openGroupActionModal(g.id); };
         const main = document.createElement("div");
         main.className = "cohort-main";
         const titleDiv = document.createElement("div");
@@ -968,7 +968,7 @@ async function handleDeleteGroupCard(groupId, ev) {
           joinBtn.className = "btn-primary btn-sm";
           joinBtn.type = "button";
           joinBtn.textContent = "Join";
-          joinBtn.onclick = () => openGroupActionModal(g.id);
+          joinBtn.onclick = () => { if (!isUserSignedInNow()) { showLoginRequiredNotice("groupMsg"); return; } openGroupActionModal(g.id); };
           actions.appendChild(joinBtn);
           if (canDeleteStudyGroupNow()) {
             const delBtn = document.createElement("button");
