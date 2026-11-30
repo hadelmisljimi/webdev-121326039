@@ -964,17 +964,16 @@ function openGroupActionModal(groupId) {
     }
 
     function filterGroupsByPrefix() {
-      const rawId = String(document.getElementById("membershipGroupId")?.value || "").trim();
-      if (rawId) {
-        syncFromIdInput();
-        return;
-      }
-      const q = (document.getElementById("groupPrefixQuery")?.value || "").trim().toLowerCase();
-      if (!q) { renderFilterMatches(allGroupsCache); return; }
-      const prefixMatches = allGroupsCache.filter((g) => String(g.title || "").trim().toLowerCase().startsWith(q));
-      const list = prefixMatches.length ? prefixMatches : allGroupsCache.filter((g) => String(g.title || "").toLowerCase().includes(q));
-      renderFilterMatches(list);
-    }
+  const input = document.getElementById("groupPrefixQuery");
+  const rawQuery = String(input?.value || "").trim();
+  const list = Array.isArray(allGroupsCache) ? allGroupsCache : (Array.isArray(window.allGroupsCache) ? window.allGroupsCache : []);
+  const filtered = rawQuery ? rankGroupsByPrefixThenMatch(list, rawQuery) : list.slice();
+  if (typeof renderGroupCards === "function") {
+    renderGroupCards(filtered);
+  } else if (typeof renderAllGroupsSection === "function") {
+    renderAllGroupsSection(filtered);
+  }
+}
 
     async function loadGroups() {
       refreshIdentityUi();
