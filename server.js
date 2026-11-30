@@ -697,7 +697,41 @@ function renderHomePage(user) {
       location.reload();
     }
 
-    function openGroupActionModal(groupId) {
+    function normalizeScriptSearch(value) {
+  const raw = String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const map = {
+    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "ђ": "dj", "е": "e",
+    "ж": "zh", "з": "z", "и": "i", "й": "j", "ј": "j", "к": "k", "л": "l",
+    "љ": "lj", "м": "m", "н": "n", "њ": "nj", "о": "o", "п": "p", "р": "r",
+    "с": "s", "т": "t", "ћ": "c", "у": "u", "ф": "f", "х": "h", "ц": "c",
+    "ч": "ch", "џ": "dz", "ш": "sh", "щ": "sht", "ъ": "a", "ь": "", "ю": "yu", "я": "ya",
+    "ž": "zh", "š": "sh", "č": "ch", "ć": "c", "đ": "dj"
+  };
+  let out = "";
+  for (const ch of raw) {
+    out += map[ch] !== undefined ? map[ch] : ch;
+  }
+  return out.replace(/\s+/g, " ").trim();
+}
+function rankGroupsByPrefixThenMatch(groups, query) {
+  const list = Array.isArray(groups) ? groups : [];
+  const q = normalizeScriptSearch(query);
+  if (!q) return list.slice();
+  const starts = [];
+  const contains = [];
+  for (const g of list) {
+    const hay = normalizeScriptSearch([g?.title, g?.name, g?.subject, g?.id].filter(Boolean).join(" "));
+    const titleNorm = normalizeScriptSearch(g?.title || g?.name || g?.subject || "");
+    if (titleNorm.startsWith(q) || hay.startsWith(q)) {
+      starts.push(g);
+    } else if (hay.includes(q)) {
+      contains.push(g);
+    }
+  }
+  return [...starts, ...contains];
+}
+
+function openGroupActionModal(groupId) {
       const g = allGroupsCache.find((item) => Number(item.id) === Number(groupId));
       if (!g) return;
       refreshIdentityUi();
@@ -992,13 +1026,8 @@ function checkIsMember(group) {
   return false;
 }
 function searchGroupsByQuery(query) {
-  const q = String(query || '').trim().toLowerCase();
-  const list = Array.isArray(allGroupsCache) ? allGroupsCache : [];
-  if (!q) return list.slice(0, 5);
-  return list.filter((g) => {
-    const hay = [g.id, g.title, g.subject, getMeetingTime(g), getGroupPlaceLabel(g)].join(' ').toLowerCase();
-    return hay.includes(q);
-  }).slice(0, 6);
+  const base = Array.isArray(allGroupsCache) ? allGroupsCache : (Array.isArray(window.allGroupsCache) ? window.allGroupsCache : []);
+  return rankGroupsByPrefixThenMatch(base, query);
 }
 function openSpecificGroupCard(group) {
   if (!group) return;
