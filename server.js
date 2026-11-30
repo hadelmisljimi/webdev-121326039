@@ -986,23 +986,7 @@ function renderHomePage(user) {
       try {
         const res = await fetch("/api/recommendations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preferences }) });
         const data = await res.json();
-        function extractReadableAiText(payload) {
-        if (!payload) return "";
-        if (typeof payload === "string") return payload;
-        if (typeof payload.text === "string") return payload.text;
-        if (typeof payload.recommendation === "string") return payload.recommendation;
-        if (Array.isArray(payload.recommendations)) {
-          return payload.recommendations.map((item) => typeof item === "string" ? item : (item?.title || item?.summary || item?.topic || JSON.stringify(item))).join("\n• ");
-        }
-        if (payload.recommendation && typeof payload.recommendation === "object") {
-          return Object.entries(payload.recommendation).map(([k, v]) => k + ": " + (typeof v === "object" ? JSON.stringify(v) : String(v))).join("\n");
-        }
-        if (typeof payload.message === "string") return payload.message;
-        const partText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (typeof partText === "string") return partText;
-        return JSON.stringify(payload, null, 2);
-      }
-      const text = extractReadableAiText(data) || "Recommendations received.";
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || data?.recommendation || data?.message || "Recommendations received.";
         if (formattedEl) formattedEl.textContent = String(text);
       } catch { if (formattedEl) formattedEl.textContent = "Could not load recommendations right now."; }
     }
