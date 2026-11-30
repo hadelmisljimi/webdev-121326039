@@ -955,6 +955,14 @@ async function handleDeleteGroupCard(groupId, ev) {
           quitBtn.textContent = "Quit";
           quitBtn.onclick = () => openGroupActionModal(g.id);
           actions.appendChild(quitBtn);
+          if (canDeleteStudyGroupNow()) {
+            const delBtn = document.createElement("button");
+            delBtn.className = "btn-danger-soft btn-sm";
+            delBtn.type = "button";
+            delBtn.textContent = "Delete";
+            delBtn.onclick = (ev) => handleDeleteGroupCard(g.id, ev);
+            actions.appendChild(delBtn);
+          }
         } else {
           const joinBtn = document.createElement("button");
           joinBtn.className = "btn-primary btn-sm";
@@ -1018,6 +1026,14 @@ async function handleDeleteGroupCard(groupId, ev) {
           quitBtn.textContent = "Quit";
           quitBtn.onclick = () => openGroupActionModal(g.id);
           actions.appendChild(quitBtn);
+          if (canDeleteStudyGroupNow()) {
+            const delBtn = document.createElement("button");
+            delBtn.className = "btn-danger-soft btn-sm";
+            delBtn.type = "button";
+            delBtn.textContent = "Delete";
+            delBtn.onclick = (ev) => handleDeleteGroupCard(g.id, ev);
+            actions.appendChild(delBtn);
+          }
         } else {
           const joinBtn = document.createElement("button");
           joinBtn.className = "btn-primary btn-sm";
