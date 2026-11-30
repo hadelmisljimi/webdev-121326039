@@ -232,7 +232,7 @@ function renderHomePage(user) {
   const isAuth = Boolean(user);
   const initialChar = escapeHtml(((user?.name || user?.email || "U").trim().charAt(0) || "U").toUpperCase());
 
-  const sessionPillText = isAuth ? "Signed in: " + safeEmail : "Guest session";
+  const sessionPillText = isAuth ? "Signed in: " + (safeName || safeEmail) : "Guest session";
   const dotClass = isAuth ? "status-dot active" : "status-dot";
   const accountCaption = isAuth ? "Account" : "Sign in / Create account";
 
@@ -322,10 +322,17 @@ function renderHomePage(user) {
     .meter-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #0d9488, #2563eb); transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1); }
     .meter-fill.full { background: linear-gradient(90deg, #f59e0b, #ea580c); }
     .cohort-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .mode-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .mode-choice-btn { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 14px 16px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--surface-alt); color: var(--text); transition: border-color 0.15s ease, background 0.15s ease; }
+    .mode-choice-btn:hover { border-color: #93c5fd; background: var(--primary-soft); }
+    .mode-choice-btn.active { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14); }
+    .mode-choice-title { font-weight: 700; font-size: 0.94rem; color: var(--text); }
+    .mode-choice-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; white-space: normal; }
+    .member-identity-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); font-size: 0.78rem; color: var(--muted); margin-bottom: 10px; }
     .sub-card { background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px; }
     .field-block { display: grid; gap: 4px; }
     .field-hint { font-size: 0.72rem; color: var(--subtle); line-height: 1.3; }
-    .form-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .form-grid-2-even { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .form-grid-2 { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 10px; }
     .form-grid-stack { display: grid; grid-template-columns: 1fr; gap: 10px; }
     .section-label { display: block; font-size: 0.75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
@@ -355,7 +362,6 @@ function renderHomePage(user) {
     .group-list { display: grid; gap: 9px; margin-top: 10px; }
     .group-card { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius-sm); padding: 11px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
     .group-name { font-weight: 600; font-size: 0.92rem; color: var(--text); }
-    .detail-card { background: var(--surface); border: 1px solid #bfdbfe; border-radius: var(--radius-sm); padding: 14px 16px; margin-top: 12px; }
     .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; font-size: 0.85rem; margin-top: 8px; }
     .confirm-box { margin-top: 12px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface-alt); border: 1px solid var(--border-strong); }
     .state-box { text-align: center; padding: 20px 14px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-alt); color: var(--muted); font-size: 0.86rem; }
@@ -366,7 +372,7 @@ function renderHomePage(user) {
     .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); backdrop-filter: blur(3px); z-index: 60; align-items: center; justify-content: center; padding: 18px; }
     .modal-backdrop.open { display: flex; }
     .modal-panel { width: 100%; max-width: 720px; max-height: 88vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
-    @media (max-width: 820px) { .hub-grid, .form-grid-3, .form-grid-2, .detail-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 820px) { .hub-grid, .mode-choice-grid, .form-grid-2-even, .form-grid-2, .detail-grid { grid-template-columns: 1fr; } }
     @media (max-width: 600px) { .container { padding: 28px 16px 48px; } .hub-card, .modal-panel, .cohort-card { padding: 16px; } }
   </style>
 </head>
@@ -394,8 +400,8 @@ function renderHomePage(user) {
   <main class="container">
     <div class="hero"><h1>Study Workspace</h1><p>Open Study Groups or AI Advisor, or inspect every study group below.</p></div>
     <div class="hub-grid">
-      <div class="hub-card" role="button" tabindex="0" data-modal="groupsModal" onclick="openModal('groupsModal')">
-        <div><span class="hub-icon groups" aria-hidden="true">SG</span><h2 class="hub-title">Study Groups</h2><p class="hub-desc">Create a new study group, search by ID or name prefix, and manage membership.</p></div>
+      <div class="hub-card" role="button" tabindex="0" data-modal="groupsModal" onclick="openStudyGroupsHub()">
+        <div><span class="hub-icon groups" aria-hidden="true">SG</span><h2 class="hub-title">Study Groups</h2><p class="hub-desc">Create a new study group or join and leave existing groups.</p></div>
         <div class="hub-meta"><span class="hub-stat" id="hubGroupsStat">Loading cohorts...</span><span class="btn btn-primary btn-sm">Open Study Groups</span></div>
       </div>
       <div class="hub-card" role="button" tabindex="0" data-modal="aiModal" onclick="openModal('aiModal')">
@@ -411,23 +417,37 @@ function renderHomePage(user) {
   <div id="groupsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Study Groups Workspace">
     <div class="modal-panel">
       <div class="popover-head"><span class="popover-title">Study Groups</span><button class="popover-close" type="button" aria-label="Close window" onclick="closeModal('groupsModal')">&times;</button></div>
-      <div class="sub-card">
-        <span class="section-label">Create New Group</span>
-        <div class="form-grid-3">
-          <div class="field-block"><input id="groupTitle" type="text" placeholder="Group title" aria-label="Group title" /><span class="field-hint">Cohort name (e.g. Algorithms).</span></div>
-          <div class="field-block"><input id="groupSubject" type="text" placeholder="Subject" aria-label="Subject" /><span class="field-hint">Course or topic.</span></div>
-          <div class="field-block"><input id="groupCapacity" type="number" min="1" placeholder="Max capacity" aria-label="Max capacity" /><span class="field-hint">Total seats (min. 1).</span></div>
+      <div class="mode-choice-grid" role="group" aria-label="Study Groups Actions">
+        <button id="choiceCreateBtn" class="mode-choice-btn" type="button" onclick="selectStudyGroupMode('create')">
+          <span class="mode-choice-title">Create New Study Group</span>
+          <span class="mode-choice-sub">Set name, people count, study place, and time.</span>
+        </button>
+        <button id="choiceMembershipBtn" class="mode-choice-btn" type="button" onclick="selectStudyGroupMode('membership')">
+          <span class="mode-choice-title">Join or Leave Group</span>
+          <span class="mode-choice-sub">Search by ID or name and join or quit as signed-in user.</span>
+        </button>
+      </div>
+      <div id="createGroupPanel" class="sub-card" style="display:none;">
+        <span class="section-label">Create New Study Group</span>
+        <div class="form-grid-2-even">
+          <div class="field-block"><input id="groupName" type="text" placeholder="Group name" aria-label="Group name" /><span class="field-hint">Name of the study group.</span></div>
+          <div class="field-block"><input id="groupPeople" type="number" min="1" placeholder="How many people" aria-label="How many people" /><span class="field-hint">Maximum number of people (min. 1).</span></div>
+          <div class="field-block"><input id="groupPlace" type="text" placeholder="Study place" aria-label="Study place" /><span class="field-hint">Room, library, or online link.</span></div>
+          <div class="field-block"><input id="groupTime" type="text" placeholder="When (day and time)" aria-label="When (day and time)" /><span class="field-hint">Example: Wed 18:00.</span></div>
         </div>
         <div class="btn-row"><button class="btn-primary btn-sm" type="button" onclick="createNewGroup()">Create Group</button></div>
       </div>
-      <div class="sub-card" style="margin-top:14px;">
+      <div id="membershipPanel" class="sub-card" style="display:none;">
         <span class="section-label">Join or Leave Group (by ID or Name)</span>
+        <div class="member-identity-bar">
+          <span id="memberIdentityText">Remembered user: resolving session...</span>
+          <span id="memberRememberedBadge" class="tag">Session tracked</span>
+        </div>
         <div class="form-grid-2">
-          <div class="field-block"><input id="membershipGroupId" type="number" min="1" placeholder="Group ID" aria-label="Group ID" oninput="syncFromIdInput()" /><span class="field-hint">Numeric ID.</span></div>
+          <div class="field-block"><input id="membershipGroupId" type="number" min="1" placeholder="Group ID" aria-label="Group ID" oninput="syncFromIdInput()" /><span class="field-hint">Search by numeric ID.</span></div>
           <div class="field-block"><input id="groupPrefixQuery" type="text" placeholder="Type starting letters of group name..." aria-label="Search group by name prefix" oninput="filterGroupsByPrefix()" /><span class="field-hint">Matches from 1st letter, 2nd letter, and so on.</span></div>
         </div>
         <div id="groupsCards" class="group-list" aria-live="polite"></div>
-        <div id="pickedGroupCard"></div>
       </div>
       <p id="groupMsg" class="banner" role="status" aria-live="polite"></p>
     </div>
@@ -438,8 +458,8 @@ function renderHomePage(user) {
       <div id="actionModalDetails"></div>
       <div class="confirm-box">
         <div class="btn-row" style="margin-top:0;">
-          <button id="btnOpenJoinConfirm" class="btn-primary btn-sm" type="button" onclick="prepareConfirm('join')">Join Group</button>
-          <button id="btnOpenLeaveConfirm" class="btn-danger-soft btn-sm" type="button" onclick="prepareConfirm('leave')">Leave Group</button>
+          <button id="btnOpenJoinConfirm" class="btn-primary btn-sm" type="button" onclick="prepareConfirm('join')">Join</button>
+          <button id="btnOpenQuitConfirm" class="btn-danger-soft btn-sm" type="button" onclick="prepareConfirm('leave')">Quit</button>
         </div>
         <div id="confirmStepBox" style="display:none; margin-top:12px;">
           <div class="field-block"><input id="confirmActionInput" type="text" placeholder="Type CONFIRM to proceed" aria-label="Confirmation text" /><span id="confirmActionHint" class="field-hint">Type CONFIRM and click Confirm Action below.</span></div>
@@ -465,9 +485,71 @@ function renderHomePage(user) {
   <script>
     const CURRENT_USER_EMAIL = ${JSON.stringify(user?.email || "")};
     const CURRENT_USER_NAME = ${JSON.stringify(user?.name || "")};
+    const STORAGE_USER_KEY = "sgm_remembered_user_v1";
+    const STORAGE_MEMBERSHIPS_KEY = "sgm_user_memberships_v1";
     let allGroupsCache = [];
     let activeModalGroupId = 0;
     let pendingActionType = "";
+
+    function getActiveIdentity() {
+      let remembered = { name: "", email: "" };
+      try {
+        const raw = localStorage.getItem(STORAGE_USER_KEY);
+        if (raw) remembered = JSON.parse(raw) || remembered;
+      } catch {}
+      const name = String(CURRENT_USER_NAME || remembered.name || "").trim();
+      const email = String(CURRENT_USER_EMAIL || remembered.email || "").trim();
+      if (name || email) {
+        try { localStorage.setItem(STORAGE_USER_KEY, JSON.stringify({ name, email })); } catch {}
+      }
+      const label = name && email ? (name + " (" + email + ")") : (name || email || "Guest");
+      const key = (email || name || "guest").toLowerCase();
+      return { name, email, label, key };
+    }
+
+    function readLocalMembershipMap() {
+      try {
+        const raw = localStorage.getItem(STORAGE_MEMBERSHIPS_KEY);
+        return raw ? (JSON.parse(raw) || {}) : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function setLocalMembership(groupId, joined) {
+      const idKey = getActiveIdentity().key;
+      const map = readLocalMembershipMap();
+      const currentSet = new Set(Array.isArray(map[idKey]) ? map[idKey].map(Number) : []);
+      if (joined) currentSet.add(Number(groupId));
+      else currentSet.delete(Number(groupId));
+      map[idKey] = Array.from(currentSet);
+      try { localStorage.setItem(STORAGE_MEMBERSHIPS_KEY, JSON.stringify(map)); } catch {}
+    }
+
+    function isUserJoined(g) {
+      const ident = getActiveIdentity();
+      const targets = [ident.email, ident.name, CURRENT_USER_EMAIL, CURRENT_USER_NAME]
+        .map((s) => String(s || "").trim().toLowerCase())
+        .filter(Boolean);
+      const members = Array.isArray(g?.members) ? g.members : (Array.isArray(g?.participants) ? g.participants : []);
+      if (targets.length && members.some((m) => {
+        const val = typeof m === "string" ? m : (m?.email || m?.name || m?.user || "");
+        return targets.includes(String(val).trim().toLowerCase());
+      })) {
+        return true;
+      }
+      const map = readLocalMembershipMap();
+      const list = Array.isArray(map[ident.key]) ? map[ident.key].map(Number) : [];
+      return list.includes(Number(g?.id));
+    }
+
+    function refreshIdentityUi() {
+      const ident = getActiveIdentity();
+      const el = document.getElementById("memberIdentityText");
+      const badge = document.getElementById("memberRememberedBadge");
+      if (el) el.textContent = "Logged user: " + ident.label;
+      if (badge) badge.textContent = ident.key === "guest" ? "Guest mode" : ("Remembered: " + (ident.name || ident.email));
+    }
 
     function getMeetingTime(g) {
       if (g && (g.meeting_time || g.meetingTime || g.schedule)) return String(g.meeting_time || g.meetingTime || g.schedule);
@@ -475,19 +557,10 @@ function renderHomePage(user) {
       return slots[Math.abs(Number(g?.id || 1) - 1) % slots.length];
     }
 
-    function isUserJoined(g) {
-      if (!CURRENT_USER_EMAIL && !CURRENT_USER_NAME) return false;
-      const members = Array.isArray(g?.members) ? g.members : (Array.isArray(g?.participants) ? g.participants : []);
-      const targets = [CURRENT_USER_EMAIL, CURRENT_USER_NAME].map((s) => String(s || "").trim().toLowerCase()).filter(Boolean);
-      return members.some((m) => {
-        const val = typeof m === "string" ? m : (m?.email || m?.name || m?.user || "");
-        return targets.includes(String(val).trim().toLowerCase());
-      });
-    }
-
     function formatMembersList(g) {
       const members = Array.isArray(g?.members) ? g.members : (Array.isArray(g?.participants) ? g.participants : []);
       if (members.length) return members.map((m) => typeof m === "string" ? m : (m?.name || m?.email || m?.user || "Member")).join(", ");
+      if (isUserJoined(g)) return getActiveIdentity().label;
       const count = Number(g?.member_count ?? g?.current_members ?? 0);
       return count > 0 ? (count + (count === 1 ? " enrolled student" : " enrolled students")) : "No members listed yet";
     }
@@ -520,6 +593,27 @@ function renderHomePage(user) {
       if (el) el.classList.remove("open");
     }
 
+    function selectStudyGroupMode(mode) {
+      const createPanel = document.getElementById("createGroupPanel");
+      const memPanel = document.getElementById("membershipPanel");
+      const createBtn = document.getElementById("choiceCreateBtn");
+      const memBtn = document.getElementById("choiceMembershipBtn");
+      setBanner("groupMsg", "", "info");
+      refreshIdentityUi();
+      const isCreate = mode === "create";
+      const isMem = mode === "membership";
+      if (createPanel) createPanel.style.display = isCreate ? "block" : "none";
+      if (memPanel) memPanel.style.display = isMem ? "block" : "none";
+      if (createBtn) createBtn.classList.toggle("active", isCreate);
+      if (memBtn) memBtn.classList.toggle("active", isMem);
+      if (isMem) filterGroupsByPrefix();
+    }
+
+    function openStudyGroupsHub() {
+      selectStudyGroupMode(null);
+      openModal("groupsModal");
+    }
+
     function applyPreset(text) {
       const p = document.getElementById("prefsInput");
       if (p) p.value = text;
@@ -537,7 +631,9 @@ function renderHomePage(user) {
       const card = e.target && e.target.closest ? e.target.closest(".hub-card[data-modal]") : null;
       if (card && (e.key === "Enter" || e.key === " ")) {
         e.preventDefault();
-        openModal(card.getAttribute("data-modal"));
+        const modalId = card.getAttribute("data-modal");
+        if (modalId === "groupsModal") openStudyGroupsHub();
+        else openModal(modalId);
         return;
       }
       if (e.key === "Escape") {
@@ -561,8 +657,17 @@ function renderHomePage(user) {
       try {
         const res = await fetch("/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
         const data = await res.json();
-        if (res.ok) { setBanner("authMsg", "Signed in.", "success"); location.reload(); }
-        else { setBanner("authMsg", data.error || "Sign in failed.", "error"); }
+        if (res.ok) {
+          try {
+            const nameFromResp = String(data?.user?.name || "").trim();
+            const emailFromResp = String(data?.user?.email || email || "").trim();
+            localStorage.setItem(STORAGE_USER_KEY, JSON.stringify({ name: nameFromResp, email: emailFromResp }));
+          } catch {}
+          setBanner("authMsg", "Signed in.", "success");
+          location.reload();
+        } else {
+          setBanner("authMsg", data.error || "Sign in failed.", "error");
+        }
       } catch { setBanner("authMsg", "Network error while signing in.", "error"); }
     }
 
@@ -574,16 +679,28 @@ function renderHomePage(user) {
       try {
         const res = await fetch("/auth/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, email, password }) });
         const data = await res.json();
-        if (res.ok) { setBanner("authMsg", "Account created.", "success"); location.reload(); }
-        else { setBanner("authMsg", data.error || "Registration failed.", "error"); }
+        if (res.ok) {
+          try {
+            localStorage.setItem(STORAGE_USER_KEY, JSON.stringify({ name: String(name || "").trim(), email: String(email || "").trim() }));
+          } catch {}
+          setBanner("authMsg", "Account created.", "success");
+          location.reload();
+        } else {
+          setBanner("authMsg", data.error || "Registration failed.", "error");
+        }
       } catch { setBanner("authMsg", "Network error while creating account.", "error"); }
     }
 
-    async function logout() { await fetch("/auth/logout", { method: "POST" }); location.reload(); }
+    async function logout() {
+      try { localStorage.removeItem(STORAGE_USER_KEY); } catch {}
+      await fetch("/auth/logout", { method: "POST" });
+      location.reload();
+    }
 
     function openGroupActionModal(groupId) {
       const g = allGroupsCache.find((item) => Number(item.id) === Number(groupId));
       if (!g) return;
+      refreshIdentityUi();
       activeModalGroupId = Number(g.id);
       pendingActionType = "";
       document.getElementById("confirmStepBox").style.display = "none";
@@ -607,16 +724,17 @@ function renderHomePage(user) {
         cell.appendChild(document.createTextNode(valueText));
         grid.appendChild(cell);
       };
-      addField("Subject", g.subject || "General", false);
-      addField("Meeting time", getMeetingTime(g), false);
-      addField("Seats", membersCount + " taken · " + freeSeats + " free (of " + capCount + ")", false);
-      addField("Status", joined ? "Already joined" : "Not joined", false);
+      addField("Subject / Place", g.subject || "General", false);
+      addField("When", getMeetingTime(g), false);
+      addField("People", membersCount + " taken · " + freeSeats + " free (of " + capCount + ")", false);
+      addField("Member", getActiveIdentity().label + (joined ? " (In group)" : " (Not in group)"), false);
       addField("Members", formatMembersList(g), true);
       detailsEl.appendChild(grid);
       const joinBtn = document.getElementById("btnOpenJoinConfirm");
-      const leaveBtn = document.getElementById("btnOpenLeaveConfirm");
+      const quitBtn = document.getElementById("btnOpenQuitConfirm");
+      joinBtn.style.display = joined ? "none" : "inline-flex";
       joinBtn.disabled = joined || (capCount > 0 && membersCount >= capCount);
-      leaveBtn.style.display = joined ? "inline-flex" : "none";
+      quitBtn.style.display = joined ? "inline-flex" : "none";
       openModal("groupActionModal");
     }
 
@@ -627,7 +745,7 @@ function renderHomePage(user) {
       const inp = document.getElementById("confirmActionInput");
       if (box) box.style.display = "block";
       if (inp) { inp.value = ""; inp.focus(); }
-      if (hint) hint.textContent = type === "join" ? "Type CONFIRM and click Confirm Action to join this group." : "Type CONFIRM and click Confirm Action to leave this group.";
+      if (hint) hint.textContent = type === "join" ? "Type CONFIRM and click Confirm Action to join this group." : "Type CONFIRM and click Confirm Action to quit this group.";
     }
 
     function cancelConfirm() {
@@ -643,83 +761,30 @@ function renderHomePage(user) {
         return;
       }
       if (!activeModalGroupId || !pendingActionType) return;
-      const endpoint = pendingActionType === "join" ? ("/api/groups/" + activeModalGroupId + "/join") : ("/api/groups/" + activeModalGroupId + "/leave");
-      const labelDone = pendingActionType === "join" ? ("You joined group #" + activeModalGroupId + ".") : ("You left group #" + activeModalGroupId + ".");
+      const wasJoin = pendingActionType === "join";
+      const endpoint = wasJoin ? ("/api/groups/" + activeModalGroupId + "/join") : ("/api/groups/" + activeModalGroupId + "/leave");
+      const who = getActiveIdentity().label;
+      const labelDone = wasJoin
+        ? ("Added to group #" + activeModalGroupId + " as " + who + ".")
+        : ("Quit group #" + activeModalGroupId + " as " + who + ".");
       setBanner("actionModalMsg", "Saving membership change...", "info");
       try {
         const res = await fetch(endpoint, { method: "POST" });
         const data = await res.json();
         if (res.ok) {
-          const doneMsg = data.message || labelDone;
+          setLocalMembership(activeModalGroupId, wasJoin);
+          const doneMsg = wasJoin ? (data.message || labelDone) : (data.message || labelDone);
           cancelConfirm();
           await loadGroups();
           openGroupActionModal(activeModalGroupId);
           setBanner("actionModalMsg", doneMsg, "success");
+          setBanner("groupMsg", doneMsg, "success");
         } else {
           setBanner("actionModalMsg", data.error || "Action could not be completed.", "error");
         }
       } catch {
         setBanner("actionModalMsg", "Network error while updating membership.", "error");
       }
-    }
-
-    function renderPickedGroupCard(group) {
-      const target = document.getElementById("pickedGroupCard");
-      if (!target) return;
-      target.textContent = "";
-      if (!group) return;
-      const membersCount = Number(group.member_count ?? group.current_members ?? 0);
-      const capCount = Number(group.max_capacity ?? 0);
-      const freeSeats = capCount > 0 ? Math.max(0, capCount - membersCount) : 0;
-      const joined = isUserJoined(group);
-      const card = document.createElement("div");
-      card.className = "detail-card";
-      const head = document.createElement("div");
-      head.className = "popover-head";
-      head.style.marginBottom = "4px";
-      const titleSpan = document.createElement("span");
-      titleSpan.className = "group-name";
-      titleSpan.textContent = "Selected Group: " + (group.title || "Study Group") + " (#" + group.id + ")";
-      const btn = document.createElement("button");
-      btn.className = "btn-primary btn-sm";
-      btn.type = "button";
-      btn.textContent = "Join / Leave";
-      btn.onclick = () => openGroupActionModal(group.id);
-      head.appendChild(titleSpan);
-      head.appendChild(btn);
-      const grid = document.createElement("div");
-      grid.className = "detail-grid";
-      const addItem = (k, v) => {
-        const d = document.createElement("div");
-        const b = document.createElement("strong");
-        b.textContent = k + ": ";
-        d.appendChild(b);
-        d.appendChild(document.createTextNode(v));
-        grid.appendChild(d);
-      };
-      addItem("Subject", group.subject || "General");
-      addItem("Meeting time", getMeetingTime(group));
-      addItem("Seats", membersCount + " taken · " + freeSeats + " free");
-      addItem("Members", formatMembersList(group));
-      const note = document.createElement("div");
-      note.style.marginTop = "8px";
-      note.style.fontSize = "0.78rem";
-      note.style.color = "var(--muted)";
-      note.textContent = joined ? "Already joined this group. Open Join / Leave to leave." : "Not joined yet. Open Join / Leave to confirm.";
-      card.appendChild(head);
-      card.appendChild(grid);
-      card.appendChild(note);
-      target.appendChild(card);
-    }
-
-    function pickGroupById(groupId) {
-      const g = allGroupsCache.find((item) => Number(item.id) === Number(groupId));
-      if (!g) return;
-      const idInput = document.getElementById("membershipGroupId");
-      const prefixInput = document.getElementById("groupPrefixQuery");
-      if (idInput) idInput.value = String(g.id);
-      if (prefixInput) prefixInput.value = String(g.title || "");
-      renderPickedGroupCard(g);
     }
 
     function renderAllGroupsSection(groups) {
@@ -752,8 +817,8 @@ function renderHomePage(user) {
         metaRow.className = "cohort-meta-row";
         const makeTag = (cls, txt) => { const s = document.createElement("span"); s.className = "tag " + cls; s.textContent = txt; return s; };
         metaRow.appendChild(makeTag("", g.subject || "General"));
-        metaRow.appendChild(makeTag("time", "Meeting: " + getMeetingTime(g)));
-        if (joined) metaRow.appendChild(makeTag("joined", "Already joined"));
+        metaRow.appendChild(makeTag("time", "When: " + getMeetingTime(g)));
+        if (joined) metaRow.appendChild(makeTag("joined", "In group"));
         main.appendChild(titleDiv);
         main.appendChild(metaRow);
         const side = document.createElement("div");
@@ -777,19 +842,20 @@ function renderHomePage(user) {
         const actions = document.createElement("div");
         actions.className = "cohort-actions";
         actions.onclick = (ev) => ev.stopPropagation();
-        const joinBtn = document.createElement("button");
-        joinBtn.className = "btn-primary btn-sm";
-        joinBtn.type = "button";
-        joinBtn.textContent = "Join";
-        joinBtn.onclick = () => openGroupActionModal(g.id);
-        actions.appendChild(joinBtn);
         if (joined) {
-          const leaveBtn = document.createElement("button");
-          leaveBtn.className = "btn-danger-soft btn-sm";
-          leaveBtn.type = "button";
-          leaveBtn.textContent = "Leave";
-          leaveBtn.onclick = () => openGroupActionModal(g.id);
-          actions.appendChild(leaveBtn);
+          const quitBtn = document.createElement("button");
+          quitBtn.className = "btn-danger-soft btn-sm";
+          quitBtn.type = "button";
+          quitBtn.textContent = "Quit";
+          quitBtn.onclick = () => openGroupActionModal(g.id);
+          actions.appendChild(quitBtn);
+        } else {
+          const joinBtn = document.createElement("button");
+          joinBtn.className = "btn-primary btn-sm";
+          joinBtn.type = "button";
+          joinBtn.textContent = "Join";
+          joinBtn.onclick = () => openGroupActionModal(g.id);
+          actions.appendChild(joinBtn);
         }
         card.appendChild(main);
         card.appendChild(side);
@@ -805,7 +871,7 @@ function renderHomePage(user) {
       if (!groups.length) {
         const empty = document.createElement("div");
         empty.className = "state-box";
-        empty.textContent = "No matching groups for that prefix or ID.";
+        empty.textContent = "No matching groups for that ID or name.";
         container.appendChild(empty);
         return;
       }
@@ -826,30 +892,25 @@ function renderHomePage(user) {
         tags.appendChild(makeTag("", g.subject || "General"));
         tags.appendChild(makeTag("time", getMeetingTime(g)));
         tags.appendChild(makeTag("open", freeSeats + " free"));
-        if (joined) tags.appendChild(makeTag("joined", "Already joined"));
+        if (joined) tags.appendChild(makeTag("joined", "In group"));
         left.appendChild(nameDiv);
         left.appendChild(tags);
         const actions = document.createElement("div");
         actions.className = "cohort-actions";
-        const pickBtn = document.createElement("button");
-        pickBtn.className = "btn-secondary btn-sm";
-        pickBtn.type = "button";
-        pickBtn.textContent = "Pick";
-        pickBtn.onclick = () => pickGroupById(g.id);
-        const joinBtn = document.createElement("button");
-        joinBtn.className = "btn-primary btn-sm";
-        joinBtn.type = "button";
-        joinBtn.textContent = "Join";
-        joinBtn.onclick = () => openGroupActionModal(g.id);
-        actions.appendChild(pickBtn);
-        actions.appendChild(joinBtn);
         if (joined) {
-          const leaveBtn = document.createElement("button");
-          leaveBtn.className = "btn-danger-soft btn-sm";
-          leaveBtn.type = "button";
-          leaveBtn.textContent = "Leave";
-          leaveBtn.onclick = () => openGroupActionModal(g.id);
-          actions.appendChild(leaveBtn);
+          const quitBtn = document.createElement("button");
+          quitBtn.className = "btn-danger-soft btn-sm";
+          quitBtn.type = "button";
+          quitBtn.textContent = "Quit";
+          quitBtn.onclick = () => openGroupActionModal(g.id);
+          actions.appendChild(quitBtn);
+        } else {
+          const joinBtn = document.createElement("button");
+          joinBtn.className = "btn-primary btn-sm";
+          joinBtn.type = "button";
+          joinBtn.textContent = "Join";
+          joinBtn.onclick = () => openGroupActionModal(g.id);
+          actions.appendChild(joinBtn);
         }
         row.appendChild(left);
         row.appendChild(actions);
@@ -858,23 +919,31 @@ function renderHomePage(user) {
     }
 
     function syncFromIdInput() {
-      const idVal = Number(document.getElementById("membershipGroupId")?.value || 0);
-      if (!idVal) return;
-      const found = allGroupsCache.find((g) => Number(g.id) === idVal);
-      if (found) renderPickedGroupCard(found);
+      const rawId = String(document.getElementById("membershipGroupId")?.value || "").trim();
+      if (!rawId) {
+        filterGroupsByPrefix();
+        return;
+      }
+      const idVal = Number(rawId);
+      const matches = allGroupsCache.filter((g) => Number(g.id) === idVal);
+      renderFilterMatches(matches);
     }
 
     function filterGroupsByPrefix() {
+      const rawId = String(document.getElementById("membershipGroupId")?.value || "").trim();
+      if (rawId) {
+        syncFromIdInput();
+        return;
+      }
       const q = (document.getElementById("groupPrefixQuery")?.value || "").trim().toLowerCase();
-      const idInput = document.getElementById("membershipGroupId");
       if (!q) { renderFilterMatches(allGroupsCache); return; }
       const prefixMatches = allGroupsCache.filter((g) => String(g.title || "").trim().toLowerCase().startsWith(q));
       const list = prefixMatches.length ? prefixMatches : allGroupsCache.filter((g) => String(g.title || "").toLowerCase().includes(q));
       renderFilterMatches(list);
-      if (list.length === 1) { if (idInput) idInput.value = String(list[0].id); renderPickedGroupCard(list[0]); }
     }
 
     async function loadGroups() {
+      refreshIdentityUi();
       try {
         const res = await fetch("/api/groups");
         const data = await res.json();
@@ -884,21 +953,29 @@ function renderHomePage(user) {
         if (hubStat) hubStat.textContent = list.length + (list.length === 1 ? " active group" : " active groups");
         renderAllGroupsSection(list);
         filterGroupsByPrefix();
-        const currentId = Number(document.getElementById("membershipGroupId")?.value || 0);
-        if (currentId) { const picked = list.find((item) => Number(item.id) === currentId); if (picked) renderPickedGroupCard(picked); }
       } catch { setBanner("groupMsg", "Could not load study groups.", "error"); }
     }
 
     async function createNewGroup() {
       setBanner("groupMsg", "Creating study group...", "info");
-      const title = document.getElementById("groupTitle").value;
-      const subject = document.getElementById("groupSubject").value;
-      const max_capacity = Number(document.getElementById("groupCapacity").value);
+      const title = (document.getElementById("groupName")?.value || "").trim();
+      const max_capacity = Number(document.getElementById("groupPeople")?.value);
+      const place = (document.getElementById("groupPlace")?.value || "").trim();
+      const when = (document.getElementById("groupTime")?.value || "").trim();
+      const subject = [place, when].filter(Boolean).join(" · ") || "Study Cohort";
       try {
-        const res = await fetch("/api/groups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, subject, max_capacity }) });
+        const res = await fetch("/api/groups", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title, subject, max_capacity, place, meeting_time: when })
+        });
         const data = await res.json();
-        if (res.ok) { setBanner("groupMsg", "Created group #" + data.group.id + ".", "success"); await loadGroups(); pickGroupById(data.group.id); }
-        else { setBanner("groupMsg", data.error || "Could not create group.", "error"); }
+        if (res.ok) {
+          setBanner("groupMsg", "Created study group #" + data.group.id + " (" + title + ").", "success");
+          await loadGroups();
+        } else {
+          setBanner("groupMsg", data.error || "Could not create group.", "error");
+        }
       } catch { setBanner("groupMsg", "Network error while creating group.", "error"); }
     }
 
@@ -914,6 +991,7 @@ function renderHomePage(user) {
       } catch { if (formattedEl) formattedEl.textContent = "Could not load recommendations right now."; }
     }
 
+    refreshIdentityUi();
     loadGroups();
   </script>
 </body>
