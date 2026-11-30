@@ -28,6 +28,102 @@ export async function ensureStudyGroupsTable() {
 }
 
 // List all study groups with member counts / Списък с всички групи и броя на членовете им
+
+async function detectUsersTableAndColumns() {
+  const tableCandidates = ['users', 'app_users', 'accounts', 'members'];
+  for (const tbl of tableCandidates) {
+    try {
+      const colRes = await pool.query(
+        `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1`,
+        [tbl]
+      );
+      const cols = colRes.rows.map((r) => r.column_name);
+      if (cols.includes('id')) {
+        const nameCol = ['name', 'full_name', 'fullname', 'username', 'display_name'].find((c) => cols.includes(c)) || null;
+        const emailCol = ['email', 'mail'].find((c) => cols.includes(c)) || null;
+        return { table: tbl, nameCol, emailCol };
+      }
+    } catch {}
+  }
+  return null;
+}
+
+async function attachGroupMembers(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) return rows || [];
+  const groupIds = rows.map((r) => Number(r.id)).filter((n) => Number.isFinite(n) && n > 0);
+  if (!groupIds.length) return rows;
+
+  const userMeta = await detectUsersTableAndColumns();
+  let memberRows = [];
+
+  if (userMeta) {
+    const labelExpr = userMeta.nameCol && userMeta.emailCol
+      ? `COALESCE(NULLIF(TRIM(u.${userMeta.nameCol}), ''), u.${userMeta.emailCol}, 'Member #' || gm.user_id::text)`
+      : userMeta.nameCol
+      ? `COALESCE(NULLIF(TRIM(u.${userMeta.nameCol}), ''), 'Member #' || gm.user_id::text)`
+      : userMeta.emailCol
+      ? `COALESCE(NULLIF(TRIM(u.${userMeta.emailCol}), ''), 'Member #' || gm.user_id::text)`
+      : `'Member #' || gm.user_id::text`;
+
+    const emailSelect = userMeta.emailCol ? `u.${userMeta.emailCol} AS email` : `NULL::text AS email`;
+    const nameSelect = userMeta.nameCol ? `u.${userMeta.nameCol} AS name` : `NULL::text AS name`;
+
+    const res = await pool.query(
+      `
+      SELECT
+        gm.group_id,
+        gm.user_id AS id,
+        ${nameSelect},
+        ${emailSelect},
+        ${labelExpr} AS label
+      FROM group_members gm
+      LEFT JOIN ${userMeta.table} u ON u.id = gm.user_id
+      WHERE gm.group_id = ANY($1::int[])
+      ORDER BY gm.id ASC
+      `,
+      [groupIds]
+    );
+    memberRows = res.rows;
+  } else {
+    const res = await pool.query(
+      `
+      SELECT
+        gm.group_id,
+        gm.user_id AS id,
+        NULL::text AS name,
+        NULL::text AS email,
+        ('Member #' || gm.user_id::text) AS label
+      FROM group_members gm
+      WHERE gm.group_id = ANY($1::int[])
+      ORDER BY gm.id ASC
+      `,
+      [groupIds]
+    );
+    memberRows = res.rows;
+  }
+
+  const byGroup = new Map();
+  for (const m of memberRows) {
+    const gid = Number(m.group_id);
+    if (!byGroup.has(gid)) byGroup.set(gid, []);
+    byGroup.get(gid).push({
+      id: m.id,
+      name: m.name || m.label,
+      email: m.email || '',
+      label: m.label,
+    });
+  }
+
+  return rows.map((row) => {
+    const list = byGroup.get(Number(row.id)) || [];
+    return {
+      ...row,
+      members: list,
+      member_count: list.length > 0 ? list.length : Number(row.member_count ?? 0),
+    };
+  });
+}
+
 export async function listGroups() {
   await ensureStudyGroupsTable();
   const res = await pool.query(`
@@ -44,7 +140,7 @@ export async function listGroups() {
     GROUP BY g.id
     ORDER BY g.id ASC
   `);
-  return res.rows;
+  return await attachGroupMembers(res.rows);
 }
 
 // Fetch a single study group by ID / Връща детайли за конкретна група по ID
@@ -67,7 +163,8 @@ export async function getGroupById(id) {
     `,
     [id]
   );
-  return res.rows[0] || null;
+  const hydrated = await attachGroupMembers(res.rows);
+  return hydrated[0] || null;
 }
 
 // Create a new study group in PostgreSQL / Създава нова учебна група в PostgreSQL
