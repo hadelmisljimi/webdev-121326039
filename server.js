@@ -1421,8 +1421,35 @@ function buildGroundedGroupNode(group, advisorText, sourceLabel) {
   card.appendChild(heading);
   const grid = document.createElement('div');
   grid.className = 'ai-info-grid';
+  const rawSubj = String(group && group.subject ? group.subject : "").trim();
+  const sep = rawSubj.indexOf("·") !== -1 ? "·" : (rawSubj.indexOf("|") !== -1 ? "|" : "");
+  const parts = sep ? rawSubj.split(sep).map(function(p) { return p.trim(); }).filter(Boolean) : (rawSubj ? [rawSubj] : []);
+  const days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun", "пон", "вт", "ср", "чет", "пет", "съб", "нед"];
+  const places = ["библиоте", "зала", "аудитор", "стаја", "соба", "room", "hall", "lab", "building", "campus", "корпус", "блок", "ту"];
+  let foundTime = String((group && (group.meeting_time || group.meetingTime || group.schedule || group.time)) || "").trim();
+  let foundPlace = String((group && (group.meeting_place || group.place || group.location || group.room)) || "").trim();
+  const subjOnly = [];
+  for (let i = 0; i < parts.length; i++) {
+    const seg = parts[i];
+    const low = seg.toLowerCase();
+    const isTime = low.indexOf(":") !== -1 || days.some(function(d) { return low === d || low.indexOf(d + " ") === 0 || low.lastIndexOf(" " + d) === low.length - d.length - 1; });
+    const isPlace = places.some(function(w) { return low.indexOf(w) !== -1; });
+    if (!foundTime && isTime) {
+      foundTime = seg;
+    } else if (!foundPlace && isPlace) {
+      foundPlace = seg;
+    } else {
+      subjOnly.push(seg);
+    }
+  }
+  const cleanSubject = subjOnly.length ? subjOnly.join(" · ") : (parts[0] || rawSubj || "Not specified");
+  const meetingTimeVal = foundTime || "Not specified in group record";
+  const meetingPlaceVal = foundPlace || "Not specified in group record";
   const lines = [
     'Membership: ' + getRealMembershipStatus(group),
+    'Subject: ' + cleanSubject + ' · Seats: ' + getSeatSummary(group),
+    'Meeting time: ' + meetingTimeVal,
+    'Meeting place: ' + meetingPlaceVal,
     'Subject: ' + String(group.subject || 'Not specified') + ' · Seats: ' + getSeatSummary(group),
     'Guidance (' + sourceLabel + '): ' + advisorText
   ];
