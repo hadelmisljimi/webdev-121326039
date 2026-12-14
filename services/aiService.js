@@ -1,4 +1,4 @@
-export async function getStudyRecommendations(preferences, client = global.fetch, timeoutMs = 5000) {
+export async function getStudyRecommendations(preferences, client = global.fetch, timeoutMs = 15000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
