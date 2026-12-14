@@ -1431,6 +1431,22 @@ window.getRecommendations = async function getRecommendations() {
   const box = document.getElementById('aiSuggestBox');
   if (box) { box.style.display = 'none'; box.innerHTML = ''; }
   const query = (document.getElementById('prefsInput')?.value || '').trim();
+  if (!query) {
+    if (outEl) {
+      outEl.innerHTML = '';
+      const card = document.createElement('div');
+      card.className = 'ai-result-card';
+      const h = document.createElement('div');
+      h.className = 'ai-result-title';
+      h.textContent = 'Enter a topic, group name, or select a quick chip';
+      const b = document.createElement('div');
+      b.textContent = 'Type a subject, schedule, or study level above (or click Web Programming, Databases & SQL, or Cloud Systems) before requesting recommendations.';
+      card.appendChild(h);
+      card.appendChild(b);
+      outEl.appendChild(card);
+    }
+    return;
+  }
   if (outEl) {
     outEl.innerHTML = '';
     const loading = document.createElement('div');
