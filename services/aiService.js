@@ -19,6 +19,9 @@ export async function getStudyRecommendations(preferences, client = global.fetch
       },
       body: JSON.stringify({
         contents: [{ parts: [{ text: `Recommend study groups in 2 concise sentences for: ${preferences}` }] }],
+        generationConfig: {
+          thinkingConfig: { thinkingBudget: 0 },
+        },
       }),
       signal: controller.signal,
     });
