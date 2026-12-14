@@ -73,7 +73,7 @@ test('AC-13 unauthenticated join attempt receives 401', async () => {
   assert.equal(responseStatus, 401, 'Неавтентифицираната заявка за присъединяване връща 401');
 });
 
-import { getStudyRecommendations } from '../services/aiService.js';
+import { getStudyRecommendations, configureDnsOrder } from '../services/aiService.js';
 
 test('AC-6 AI recommendations work with fake client and fallback', async () => {
   // Фалшив клиент, който симулира грешка в мрежата или падане на провайдъра
@@ -145,4 +145,65 @@ new Promise((_resolve, reject) => {
 const res = await getStudyRecommendations('Cloud Computing', slowClient, 20);
 assert.equal(wasAborted, true);
 assert.equal(res.fallback, true);
+});
+
+test("getStudyRecommendations returns raw JSON when candidates text is absent", async () => {
+  const prevKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "test-key-for-unit-test";
+  try {
+    const out = await getStudyRecommendations("Databases", async () => ({ ok: true, status: 200, json: async () => ({ customField: "no-candidates-text" }) }));
+    assert.deepEqual(out, { customField: "no-candidates-text" });
+  } finally {
+    if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = prevKey;
+  }
+});
+
+test("getStudyRecommendations falls back when API key is missing", async () => {
+  const prevG = process.env.GEMINI_API_KEY;
+  const prevA = process.env.API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.API_KEY;
+  try {
+    const out = await getStudyRecommendations("Java");
+    assert.equal(out.fallback, true);
+  } finally {
+    if (prevG === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = prevG;
+    if (prevA === undefined) delete process.env.API_KEY;
+    else process.env.API_KEY = prevA;
+  }
+});
+
+
+test("configureDnsOrder covers default and error branches", () => {
+  assert.doesNotThrow(() => configureDnsOrder());
+  assert.doesNotThrow(() => configureDnsOrder({ setDefaultResultOrder() { throw new Error("dns unsupported"); } }));
+});
+test("getStudyRecommendations covers API_KEY, MODEL_NAME, 429, and whitespace text branches", async () => {
+  const prevG = process.env.GEMINI_API_KEY;
+  const prevA = process.env.API_KEY;
+  const prevM = process.env.MODEL_NAME;
+  delete process.env.GEMINI_API_KEY;
+  process.env.API_KEY = "fallback-api-key";
+  process.env.MODEL_NAME = "gemini-custom-model";
+  try {
+    let calls = 0;
+    const client = async (_url, opts) => {
+      calls += 1;
+      assert.equal(opts.headers["x-goog-api-key"], "fallback-api-key");
+      if (calls === 1) return { ok: false, status: 429, json: async () => ({}) };
+      return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: "   " }] } }] }) };
+    };
+    const out = await getStudyRecommendations("Testing branches", client);
+    assert.equal(calls, 2);
+    assert.deepEqual(out, { candidates: [{ content: { parts: [{ text: "   " }] } }] });
+  } finally {
+    if (prevG === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = prevG;
+    if (prevA === undefined) delete process.env.API_KEY;
+    else process.env.API_KEY = prevA;
+    if (prevM === undefined) delete process.env.MODEL_NAME;
+    else process.env.MODEL_NAME = prevM;
+  }
 });

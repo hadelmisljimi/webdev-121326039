@@ -1,10 +1,14 @@
 import dns from 'node:dns';
 
-try {
-  dns.setDefaultResultOrder('ipv4first');
-} catch {
-  // Ignore if unsupported in test or runtime environment
+export function configureDnsOrder(dnsModule = dns) {
+  try {
+    dnsModule.setDefaultResultOrder('ipv4first');
+  } catch {
+    // Ignore if unsupported in test or runtime environment
+  }
 }
+
+configureDnsOrder();
 
 async function callGeminiModel(modelName, preferences, apiKey, client, timeoutMs) {
   const controller = new AbortController();
