@@ -1,16 +1,17 @@
-export async function getStudyRecommendations(preferences, client = global.fetch, timeoutMs = 15000) {
+import dns from 'node:dns';
+
+try {
+  dns.setDefaultResultOrder('ipv4first');
+} catch {
+  // Ignore if unsupported in test or runtime environment
+}
+
+async function callGeminiModel(modelName, preferences, apiKey, client, timeoutMs) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY;
-    if (!apiKey) {
-      throw new Error('API key is missing');
-    }
-
-    const modelName = process.env.MODEL_NAME || 'gemini-3-flash-preview';
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
-
     const response = await client(endpoint, {
       method: 'POST',
       headers: {
@@ -19,14 +20,31 @@ export async function getStudyRecommendations(preferences, client = global.fetch
       },
       body: JSON.stringify({
         contents: [{ parts: [{ text: `Recommend study groups in 2 concise sentences for: ${preferences}` }] }],
-        generationConfig: {
-          thinkingConfig: { thinkingBudget: 0 },
-        },
       }),
       signal: controller.signal,
     });
 
     clearTimeout(timeoutId);
+    return response;
+  } catch (err) {
+    clearTimeout(timeoutId);
+    throw err;
+  }
+}
+
+export async function getStudyRecommendations(preferences, client = global.fetch, timeoutMs = 15000) {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY;
+    if (!apiKey) {
+      throw new Error('API key is missing');
+    }
+
+    const primaryModel = process.env.MODEL_NAME || 'gemini-3.1-flash-lite-preview';
+    let response = await callGeminiModel(primaryModel, preferences, apiKey, client, timeoutMs);
+
+    if (!response.ok && (response.status === 503 || response.status === 429) && primaryModel !== 'gemini-3-flash-preview') {
+      response = await callGeminiModel('gemini-3-flash-preview', preferences, apiKey, client, timeoutMs);
+    }
 
     if (!response.ok) {
       throw new Error(`Provider error: ${response.status}`);
@@ -39,7 +57,6 @@ export async function getStudyRecommendations(preferences, client = global.fetch
     }
     return data;
   } catch (error) {
-    clearTimeout(timeoutId);
     console.error('AI recommendation error:', error.message);
     return {
       fallback: true,
