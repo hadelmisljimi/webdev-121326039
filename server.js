@@ -1273,16 +1273,21 @@ if (prefsInputNode) {
 }
 function parseSubjectParts(group) {
   const raw = String(group && group.subject ? group.subject : "").trim();
-  const parts = raw ? raw.split(/\\s*(?:·|\\|)\\s*/).map((p) => p.trim()).filter(Boolean) : [];
+  const sep = raw.indexOf("·") !== -1 ? "·" : (raw.indexOf("|") !== -1 ? "|" : "");
+  const parts = sep ? raw.split(sep).map((x) => x.trim()).filter(Boolean) : (raw ? [raw] : []);
   let time = String((group && (group.meeting_time || group.meetingTime || group.schedule || group.time)) || "").trim();
   let place = String((group && (group.meeting_place || group.place || group.location || group.room)) || "").trim();
   const rest = [];
-  const timeRe = /(?:\\b(?:mon|tue|wed|thu|fri|sat|sun|пон|вт|ср|чет|пет|съб|нед)\\b|\\b\\d{1,2}:\\d{2}\\b)/i;
-  const placeRe = /(?:библиоте|зала|аудитор|стаја|соба|room|hall|lab|building|campus|корпус|блок|\\bту\\b)/i;
-  for (const p of parts) {
-    if (!time && timeRe.test(p)) {
+  const days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun", "пон", "вт", "ср", "чет", "пет", "съб", "нед"];
+  const places = ["библиоте", "зала", "аудитор", "стаја", "соба", "room", "hall", "lab", "building", "campus", "корпус", "блок", "ту"];
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    const low = p.toLowerCase();
+    const looksTime = low.indexOf(":") !== -1 || days.some((d) => low === d || low.startsWith(d + " ") || low.endsWith(" " + d));
+    const looksPlace = places.some((w) => low.includes(w));
+    if (!time && looksTime) {
       time = p;
-    } else if (!place && placeRe.test(p)) {
+    } else if (!place && looksPlace) {
       place = p;
     } else {
       rest.push(p);
@@ -1376,8 +1381,8 @@ window.getRecommendations = async function getRecommendations() {
     });
     const data = await res.json();
     const rec = data && data.recommendation;
-    const cand = (rec && rec.text) ?? (rec && rec.candidates && rec.candidates[0] && rec.candidates[0].content && rec.candidates[0].content.parts && rec.candidates[0].content.parts[0] && rec.candidates[0].content.parts[0].text) ?? (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text);
-    const msg = ((data && data.fallback) || (rec && rec.fallback)) ? "" : (typeof rec === "string" ? rec : ((rec && rec.message) ?? (data && data.message) ?? ""));
+    const cand = (rec && rec.text) || (rec && rec.candidates && rec.candidates[0] && rec.candidates[0].content && rec.candidates[0].content.parts && rec.candidates[0].content.parts[0] && rec.candidates[0].content.parts[0].text) || (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text) || "";
+    const msg = ((data && data.fallback) || (rec && rec.fallback)) ? "" : (typeof rec === "string" ? rec : ((rec && rec.message) || (data && data.message) || ""));
     if (typeof cand === "string" && cand.trim()) { advisorText = cand.trim(); sourceLabel = "AI model"; }
     else if (typeof msg === "string" && msg.trim()) { advisorText = msg.trim(); sourceLabel = "AI service"; }
     else if (((data && data.fallback) || (rec && rec.fallback)) && ((rec && rec.message) || (data && data.message))) { advisorText = String((rec && rec.message) || (data && data.message)) + " — using local group records and fallback checklist."; sourceLabel = "fallback"; }
