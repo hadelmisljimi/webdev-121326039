@@ -1,6 +1,6 @@
 export async function getStudyRecommendations(preferences, client = global.fetch, timeoutMs = 5000) {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs); // Таймаут от 5 секунди
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY;
@@ -8,16 +8,19 @@ export async function getStudyRecommendations(preferences, client = global.fetch
       throw new Error('API key is missing');
     }
 
-    const response = await client('https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent', {
+    const modelName = process.env.MODEL_NAME || 'gemini-2.5-flash';
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
+
+    const response = await client(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey
+        'x-goog-api-key': apiKey,
       },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: `Recommend study groups for: ${preferences}` }] }]
+        contents: [{ parts: [{ text: `Recommend study groups in 2 concise sentences for: ${preferences}` }] }],
       }),
-      signal: controller.signal
+      signal: controller.signal,
     });
 
     clearTimeout(timeoutId);
@@ -27,14 +30,17 @@ export async function getStudyRecommendations(preferences, client = global.fetch
     }
 
     const data = await response.json();
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (typeof text === 'string' && text.trim()) {
+      return { ...data, text: text.trim() };
+    }
     return data;
   } catch (error) {
     clearTimeout(timeoutId);
     console.error('AI recommendation error:', error.message);
-    // Fallback съобщение, когато моделът е недостъпен или липсва ключ
     return {
       fallback: true,
-      message: "AI recommendations are currently unavailable, please browse groups manually"
+      message: 'AI recommendations are currently unavailable, please browse groups manually',
     };
   }
 }

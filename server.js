@@ -1443,11 +1443,12 @@ window.getRecommendations = async function getRecommendations() {
   try {
     const res = await fetch('/api/recommendations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ preferences: query || 'Study groups' }) });
     const data = await res.json();
-    const cand = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    const msg = data?.fallback ? '' : (data?.recommendation ?? data?.message ?? '');
+    const rec = data?.recommendation;
+    const cand = rec?.text ?? rec?.candidates?.[0]?.content?.parts?.[0]?.text ?? data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    const msg = (data?.fallback || rec?.fallback) ? '' : (typeof rec === 'string' ? rec : (rec?.message ?? data?.message ?? ''));
     if (typeof cand === 'string' && cand.trim()) { advisorText = cand.trim(); sourceLabel = 'AI model'; }
     else if (typeof msg === 'string' && msg.trim()) { advisorText = msg.trim(); sourceLabel = 'AI service'; }
-    else if (data?.fallback && data?.message) { advisorText = String(data.message) + ' — using local group records and fallback checklist.'; sourceLabel = 'fallback'; }
+    else if ((data?.fallback || rec?.fallback) && (rec?.message || data?.message)) { advisorText = String(rec?.message || data?.message) + ' — using local group records and fallback checklist.'; sourceLabel = 'fallback'; }
   } catch { advisorText = 'Fallback mode: could not reach /api/recommendations; showing local group records.'; sourceLabel = 'fallback'; }
   const matches = typeof searchGroupsByQuery === 'function' ? searchGroupsByQuery(query) : [];
   const targetGroup = (typeof selectedAiGroup !== 'undefined' && selectedAiGroup) ? selectedAiGroup : (matches[0] || null);
