@@ -1423,8 +1423,6 @@ function buildGroundedGroupNode(group, advisorText, sourceLabel) {
   grid.className = 'ai-info-grid';
   const lines = [
     'Membership: ' + getRealMembershipStatus(group),
-    'Meeting time: ' + getRealMeetingTime(group),
-    'Meeting place: ' + getRealMeetingPlace(group),
     'Subject: ' + String(group.subject || 'Not specified') + ' · Seats: ' + getSeatSummary(group),
     'Guidance (' + sourceLabel + '): ' + advisorText
   ];
