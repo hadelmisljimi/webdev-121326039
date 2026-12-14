@@ -1319,97 +1319,14 @@ function splitGroupMeta(group) {
     place: place || "Not specified in group record",
   };
 }
-function getRealMeetingTime(group) {
-  return splitGroupMeta(group).time;
-}
-function getRealMeetingPlace(group) {
-  return splitGroupMeta(group).place;
-}
-function buildGroundedGroupNode(group, advisorText, sourceLabel) {
-  const card = document.createElement('div');
-  card.className = 'ai-result-card';
-  const heading = document.createElement('div');
-  heading.className = 'ai-result-title';
-  heading.textContent = '#' + String(group.id) + ' · ' + String(group.title || 'Study Group');
-  card.appendChild(heading);
-  const grid = document.createElement('div');
-  grid.className = 'ai-info-grid';
-  const lines = [
-    'Membership: ' + getRealMembershipStatus(group),
-    'Meeting time: ' + getRealMeetingTime(group),
-    'Meeting place: ' + getRealMeetingPlace(group),
-    'Subject: ' + parseSubjectParts(group).subject + ' · Seats: ' + getSeatSummary(group),
-    'Guidance (' + sourceLabel + '): ' + advisorText
-  ];
-  lines.forEach((txt) => {
-    const row = document.createElement('div');
-    row.textContent = txt;
-    grid.appendChild(row);
-  });
-  card.appendChild(grid);
-  const actions = document.createElement('div');
-  actions.className = 'ai-result-actions';
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'primary-btn';
-  btn.textContent = 'Open Group Card';
-  btn.addEventListener('click', () => openSpecificGroupCard(group));
-  actions.appendChild(btn);
-  card.appendChild(actions);
-  return card;
-}
-function syncAiGroupChips() {
-  const chipRow = document.getElementById('aiGroupChips');
-  if (!chipRow) return;
-  chipRow.innerHTML = '';
-  const list = Array.isArray(window.allGroupsCache) ? window.allGroupsCache : (typeof allGroupsCache !== 'undefined' && Array.isArray(allGroupsCache) ? allGroupsCache : []);
-  list.slice(0, 12).forEach((g) => {
-    const label = String(g?.title || g?.name || g?.subject || ('Group #' + g?.id)).trim();
-    if (!label) return;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'chip-btn';
-    btn.textContent = label;
-    btn.addEventListener('click', () => {
-      const input = document.getElementById('prefsInput');
-      if (input) input.value = label;
-      if (typeof selectedAiGroup !== 'undefined') { selectedAiGroup = g; }
-      window.selectedAiGroup = g;
-      if (typeof getRecommendations === 'function') getRecommendations();
-    });
-    chipRow.appendChild(btn);
-  });
-}
-function openSpecificGroupCard(group) {
-  if (!group) return;
-  if (typeof closeModal === 'function') closeModal('aiModal');
-  for (const fnName of ['openGroupModal', 'openGroupDetail', 'showGroupCard', 'openGroupCard', 'selectGroupForDetails']) {
-    if (typeof window[fnName] === 'function') {
-      window[fnName](group.id ?? group);
-      return;
-    }
-  }
-  if (typeof openModal === 'function') openModal('groupsModal');
-  if (typeof selectStudyGroupMode === 'function') selectStudyGroupMode('membership');
-  const searchInput = document.getElementById('membershipQuery') || document.getElementById('groupSearchInput') || document.getElementById('searchGroupInput');
-  if (searchInput) {
-    searchInput.value = String(group.title || group.id || '');
-    searchInput.dispatchEvent(new Event('input', { bubbles: true }));
-  }
-  const targetEl = document.querySelector('[data-group-id="' + String(group.id) + '"]');
-  if (targetEl) {
-    targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    targetEl.click();
-  }
-}
-function splitGroupMeta(group) {
-  const rawSubject = String(group?.subject || "").trim();
-  const parts = rawSubject ? rawSubject.split(/\s*(?:·|\|)\s*/).map((p) => p.trim()).filter(Boolean) : [];
-  let time = String(group?.meeting_time || group?.meetingTime || group?.schedule || group?.time || "").trim();
-  let place = String(group?.meeting_place || group?.place || group?.location || group?.room || "").trim();
+function parseSubjectParts(group) {
+  const raw = String(group && group.subject ? group.subject : "").trim();
+  const parts = raw ? raw.split(/\s*(?:·|\|)\s*/).map((p) => p.trim()).filter(Boolean) : [];
+  let time = String((group && (group.meeting_time || group.meetingTime || group.schedule || group.time)) || "").trim();
+  let place = String((group && (group.meeting_place || group.place || group.location || group.room)) || "").trim();
   const rest = [];
   const timeRe = /(?:\b(?:mon|tue|wed|thu|fri|sat|sun|пон|вт|ср|чет|пет|съб|нед)\b|\b\d{1,2}:\d{2}\b)/i;
-  const placeRe = /(?:библиоте|зала|аудитор|стаја|соба|room|hall|lab|building|campus|корпус|блок|т[уy])/i;
+  const placeRe = /(?:библиоте|зала|аудитор|стаја|соба|room|hall|lab|building|campus|корпус|блок|\bту\b)/i;
   for (const p of parts) {
     if (!time && timeRe.test(p)) {
       time = p;
@@ -1420,46 +1337,51 @@ function splitGroupMeta(group) {
     }
   }
   return {
-    subject: rest.length ? rest.join(" · ") : (parts[0] || rawSubject || "Not specified"),
+    subject: rest.length ? rest.join(" · ") : (parts[0] || raw || "Not specified"),
     time: time || "Not specified in group record",
     place: place || "Not specified in group record",
   };
 }
 function getRealMeetingTime(group) {
-  return splitGroupMeta(group).time;
+  return parseSubjectParts(group).time;
 }
 function getRealMeetingPlace(group) {
-  return splitGroupMeta(group).place;
+  return parseSubjectParts(group).place;
 }
 function buildGroundedGroupNode(group, advisorText, sourceLabel) {
-  const card = document.createElement('div');
-  card.className = 'ai-result-card';
-  const heading = document.createElement('div');
-  heading.className = 'ai-result-title';
-  heading.textContent = '#' + String(group.id) + ' · ' + String(group.title || 'Study Group');
+  const card = document.createElement("div");
+  card.className = "ai-result-card";
+  const heading = document.createElement("div");
+  heading.className = "ai-result-title";
+  heading.textContent = "#" + String(group.id) + " · " + String(group.title || "Study Group");
   card.appendChild(heading);
-  const grid = document.createElement('div');
-  grid.className = 'ai-info-grid';
+  const grid = document.createElement("div");
+  grid.className = "ai-info-grid";
+  const meta = parseSubjectParts(group);
+  const seatText = typeof getSeatSummary === "function" ? getSeatSummary(group) : "";
+  const subjectLine = seatText ? ("Subject: " + meta.subject + " · Seats: " + seatText) : ("Subject: " + meta.subject);
   const lines = [
-    'Membership: ' + getRealMembershipStatus(group),
-    'Meeting time: ' + getRealMeetingTime(group),
-    'Meeting place: ' + getRealMeetingPlace(group),
-    'Subject: ' + splitGroupMeta(group).subject + ' · Seats: ' + getSeatSummary(group),
-    'Guidance (' + sourceLabel + '): ' + advisorText
+    "Membership: " + (typeof getRealMembershipStatus === "function" ? getRealMembershipStatus(group) : "Not joined"),
+    "Meeting time: " + meta.time,
+    "Meeting place: " + meta.place,
+    subjectLine,
+    "Guidance (" + sourceLabel + "): " + advisorText
   ];
   lines.forEach((txt) => {
-    const row = document.createElement('div');
+    const row = document.createElement("div");
     row.textContent = txt;
     grid.appendChild(row);
   });
   card.appendChild(grid);
-  const actions = document.createElement('div');
-  actions.className = 'ai-result-actions';
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'primary-btn';
-  btn.textContent = 'Open Group Card';
-  btn.addEventListener('click', () => openSpecificGroupCard(group));
+  const actions = document.createElement("div");
+  actions.className = "ai-result-actions";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "primary-btn";
+  btn.textContent = "Open Group Card";
+  btn.addEventListener("click", () => {
+    if (typeof openSpecificGroupCard === "function") openSpecificGroupCard(group);
+  });
   actions.appendChild(btn);
   card.appendChild(actions);
   return card;
