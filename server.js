@@ -1271,25 +1271,42 @@ if (prefsInputNode) {
   prefsInputNode.addEventListener('input', (e) => { selectedAiGroup = null; showLiveSuggestions(e.target.value); });
   prefsInputNode.addEventListener('focus', (e) => { if (e.target.value.trim()) showLiveSuggestions(e.target.value); });
 }
+function parseSubjectParts(group) {
+  const raw = String(group?.subject || "").trim();
+  if (!raw) return { subject: "Not specified", time: "", place: "" };
+  const parts = raw.split(/s*(?:·||)s*/).map((p) => p.trim()).filter(Boolean);
+  if (parts.length <= 1) return { subject: raw, time: "", place: "" };
+  let time = "";
+  let place = "";
+  const rest = [];
+  const timeRe = /(?:mon|tue|wed|thu|fri|sat|sun|пон|вт|ср|чет|пет|съб|нед)|d{1,2}:d{2}/i;
+  const placeRe = /библиоте|зала|аудитор|стаја|соба|room|hall|lab|building|campus|корпус|блок|т[уy]/i;
+  for (const p of parts) {
+    if (!time && timeRe.test(p)) {
+      time = p;
+    } else if (!place && placeRe.test(p)) {
+      place = p;
+    } else {
+      rest.push(p);
+    }
+  }
+  return {
+    subject: rest.length ? rest.join(" · ") : parts[0],
+    time,
+    place,
+  };
+}
 function getRealMeetingTime(group) {
-  const val = group?.meeting_time || group?.meetingTime || group?.schedule || group?.time || '';
-  return String(val).trim() || 'Not specified in group record';
+  const val = group?.meeting_time || group?.meetingTime || group?.schedule || group?.time || "";
+  if (String(val).trim()) return String(val).trim();
+  const parsed = parseSubjectParts(group);
+  return parsed.time || "Not specified in group record";
 }
 function getRealMeetingPlace(group) {
-  const val = group?.meeting_place || group?.place || group?.location || group?.room || '';
-  return String(val).trim() || 'Not specified in group record';
-}
-function getRealMembershipStatus(group) {
-  if (!group) return 'Unknown';
-  if (typeof isUserJoined === 'function') return isUserJoined(group) ? 'Yes (Joined)' : 'No (Not joined)';
-  if (typeof isMember === 'function') return isMember(group.id) ? 'Yes (Joined)' : 'No (Not joined)';
-  return 'Not joined';
-}
-function getSeatSummary(group) {
-  const current = Number(group?.member_count ?? group?.current_members ?? 0);
-  const max = Number(group?.max_capacity ?? group?.capacity ?? 0);
-  if (max > 0) return current + '/' + max + ' (' + Math.max(0, max - current) + ' free)';
-  return String(current) + ' members';
+  const val = group?.meeting_place || group?.place || group?.location || group?.room || "";
+  if (String(val).trim()) return String(val).trim();
+  const parsed = parseSubjectParts(group);
+  return parsed.place || "Not specified in group record";
 }
 function buildGroundedGroupNode(group, advisorText, sourceLabel) {
   const card = document.createElement('div');
@@ -1304,7 +1321,7 @@ function buildGroundedGroupNode(group, advisorText, sourceLabel) {
     'Membership: ' + getRealMembershipStatus(group),
     'Meeting time: ' + getRealMeetingTime(group),
     'Meeting place: ' + getRealMeetingPlace(group),
-    'Subject: ' + String(group.subject || 'Not specified') + ' · Seats: ' + getSeatSummary(group),
+    'Subject: ' + parseSubjectParts(group).subject + ' · Seats: ' + getSeatSummary(group),
     'Guidance (' + sourceLabel + '): ' + advisorText
   ];
   lines.forEach((txt) => {
