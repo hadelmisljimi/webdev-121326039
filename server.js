@@ -1272,61 +1272,13 @@ if (prefsInputNode) {
   prefsInputNode.addEventListener('focus', (e) => { if (e.target.value.trim()) showLiveSuggestions(e.target.value); });
 }
 function parseSubjectParts(group) {
-  const raw = String(group?.subject || "").trim();
-  if (!raw) return { subject: "Not specified", time: "", place: "" };
-  const parts = raw.split(/s*(?:·||)s*/).map((p) => p.trim()).filter(Boolean);
-  if (parts.length <= 1) return { subject: raw, time: "", place: "" };
-  let time = "";
-  let place = "";
-  const rest = [];
-  const timeRe = /(?:mon|tue|wed|thu|fri|sat|sun|пон|вт|ср|чет|пет|съб|нед)|d{1,2}:d{2}/i;
-  const placeRe = /библиоте|зала|аудитор|стаја|соба|room|hall|lab|building|campus|корпус|блок|т[уy]/i;
-  for (const p of parts) {
-    if (!time && timeRe.test(p)) {
-      time = p;
-    } else if (!place && placeRe.test(p)) {
-      place = p;
-    } else {
-      rest.push(p);
-    }
-  }
-  return {
-    subject: rest.length ? rest.join(" · ") : parts[0],
-    time,
-    place,
-  };
-}
-function splitGroupMeta(group) {
-  const rawSubject = String(group?.subject || "").trim();
-  const parts = rawSubject ? rawSubject.split(/\s*(?:·|\|)\s*/).map((p) => p.trim()).filter(Boolean) : [];
-  let time = String(group?.meeting_time || group?.meetingTime || group?.schedule || group?.time || "").trim();
-  let place = String(group?.meeting_place || group?.place || group?.location || group?.room || "").trim();
-  const rest = [];
-  const timeRe = /(?:\b(?:mon|tue|wed|thu|fri|sat|sun|пон|вт|ср|чет|пет|съб|нед)\b|\b\d{1,2}:\d{2}\b)/i;
-  const placeRe = /(?:библиоте|зала|аудитор|стаја|соба|room|hall|lab|building|campus|корпус|блок|т[уy])/i;
-  for (const p of parts) {
-    if (!time && timeRe.test(p)) {
-      time = p;
-    } else if (!place && placeRe.test(p)) {
-      place = p;
-    } else {
-      rest.push(p);
-    }
-  }
-  return {
-    subject: rest.length ? rest.join(" · ") : (parts[0] || rawSubject || "Not specified"),
-    time: time || "Not specified in group record",
-    place: place || "Not specified in group record",
-  };
-}
-function parseSubjectParts(group) {
   const raw = String(group && group.subject ? group.subject : "").trim();
-  const parts = raw ? raw.split(/\s*(?:·|\|)\s*/).map((p) => p.trim()).filter(Boolean) : [];
+  const parts = raw ? raw.split(/\\s*(?:·|\\|)\\s*/).map((p) => p.trim()).filter(Boolean) : [];
   let time = String((group && (group.meeting_time || group.meetingTime || group.schedule || group.time)) || "").trim();
   let place = String((group && (group.meeting_place || group.place || group.location || group.room)) || "").trim();
   const rest = [];
-  const timeRe = /(?:\b(?:mon|tue|wed|thu|fri|sat|sun|пон|вт|ср|чет|пет|съб|нед)\b|\b\d{1,2}:\d{2}\b)/i;
-  const placeRe = /(?:библиоте|зала|аудитор|стаја|соба|room|hall|lab|building|campus|корпус|блок|\bту\b)/i;
+  const timeRe = /(?:\\b(?:mon|tue|wed|thu|fri|sat|sun|пон|вт|ср|чет|пет|съб|нед)\\b|\\b\\d{1,2}:\\d{2}\\b)/i;
+  const placeRe = /(?:библиоте|зала|аудитор|стаја|соба|room|hall|lab|building|campus|корпус|блок|\\bту\\b)/i;
   for (const p of parts) {
     if (!time && timeRe.test(p)) {
       time = p;
@@ -1339,15 +1291,11 @@ function parseSubjectParts(group) {
   return {
     subject: rest.length ? rest.join(" · ") : (parts[0] || raw || "Not specified"),
     time: time || "Not specified in group record",
-    place: place || "Not specified in group record",
+    place: place || "Not specified in group record"
   };
 }
-function getRealMeetingTime(group) {
-  return parseSubjectParts(group).time;
-}
-function getRealMeetingPlace(group) {
-  return parseSubjectParts(group).place;
-}
+function getRealMeetingTime(group) { return parseSubjectParts(group).time; }
+function getRealMeetingPlace(group) { return parseSubjectParts(group).place; }
 function buildGroundedGroupNode(group, advisorText, sourceLabel) {
   const card = document.createElement("div");
   card.className = "ai-result-card";
@@ -1360,8 +1308,9 @@ function buildGroundedGroupNode(group, advisorText, sourceLabel) {
   const meta = parseSubjectParts(group);
   const seatText = typeof getSeatSummary === "function" ? getSeatSummary(group) : "";
   const subjectLine = seatText ? ("Subject: " + meta.subject + " · Seats: " + seatText) : ("Subject: " + meta.subject);
+  const memberText = typeof getRealMembershipStatus === "function" ? getRealMembershipStatus(group) : "Not joined";
   const lines = [
-    "Membership: " + (typeof getRealMembershipStatus === "function" ? getRealMembershipStatus(group) : "Not joined"),
+    "Membership: " + memberText,
     "Meeting time: " + meta.time,
     "Meeting place: " + meta.place,
     subjectLine,
@@ -1387,65 +1336,71 @@ function buildGroundedGroupNode(group, advisorText, sourceLabel) {
   return card;
 }
 window.getRecommendations = async function getRecommendations() {
-  syncAiGroupChips();
-  const outEl = document.getElementById('aiFormatted') || document.getElementById('formattedOutput');
-  const box = document.getElementById('aiSuggestBox');
-  if (box) { box.style.display = 'none'; box.innerHTML = ''; }
-  const query = (document.getElementById('prefsInput')?.value || '').trim();
+  try { if (typeof syncAiGroupChips === "function") syncAiGroupChips(); } catch {}
+  const outEl = document.getElementById("aiFormatted") || document.getElementById("formattedOutput");
+  const box = document.getElementById("aiSuggestBox");
+  if (box) { box.style.display = "none"; box.innerHTML = ""; }
+  const inputEl = document.getElementById("prefsInput");
+  const query = String(inputEl && inputEl.value ? inputEl.value : "").trim();
+  if (outEl) {
+    outEl.innerHTML = "";
+    const loading = document.createElement("div");
+    loading.className = "ai-result-card";
+    loading.textContent = query ? ("Checking matching groups and study guidance for \"" + query + "\"...") : "Checking study groups and recommendations...";
+    outEl.appendChild(loading);
+  }
   if (!query) {
+    await new Promise((r) => setTimeout(r, 150));
     if (outEl) {
-      outEl.innerHTML = '';
-      const card = document.createElement('div');
-      card.className = 'ai-result-card';
-      const h = document.createElement('div');
-      h.className = 'ai-result-title';
-      h.textContent = 'Enter a topic, group name, or select a quick chip';
-      const b = document.createElement('div');
-      b.textContent = 'Type a group name, subject, or ID above (or click one of your study group chips) before requesting recommendations.';
+      outEl.innerHTML = "";
+      const card = document.createElement("div");
+      card.className = "ai-result-card";
+      const h = document.createElement("div");
+      h.className = "ai-result-title";
+      h.textContent = "No group entered — type a group name, topic, or select a chip";
+      const b = document.createElement("div");
+      b.textContent = "Enter a topic, group name, or ID above (or click one of your study group chips) to get group details and recommendations.";
       card.appendChild(h);
       card.appendChild(b);
       outEl.appendChild(card);
     }
     return;
   }
-  if (outEl) {
-    outEl.innerHTML = '';
-    const loading = document.createElement('div');
-    loading.className = 'ai-result-card';
-    loading.textContent = query ? ('Checking matching groups and study guidance for "' + query + '"...') : 'Checking study groups and recommendations...';
-    outEl.appendChild(loading);
-  }
-  let advisorText = 'Fallback mode: AI provider is unavailable or unconfigured; showing grounded group data and a basic study checklist.';
-  let sourceLabel = 'fallback';
+  let advisorText = "Fallback mode: AI provider is unavailable or unconfigured; showing grounded group data and a basic study checklist.";
+  let sourceLabel = "fallback";
   try {
-    const res = await fetch('/api/recommendations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ preferences: query || 'Study groups' }) });
+    const res = await fetch("/api/recommendations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ preferences: query })
+    });
     const data = await res.json();
-    const rec = data?.recommendation;
-    const cand = rec?.text ?? rec?.candidates?.[0]?.content?.parts?.[0]?.text ?? data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    const msg = (data?.fallback || rec?.fallback) ? '' : (typeof rec === 'string' ? rec : (rec?.message ?? data?.message ?? ''));
-    if (typeof cand === 'string' && cand.trim()) { advisorText = cand.trim(); sourceLabel = 'AI model'; }
-    else if (typeof msg === 'string' && msg.trim()) { advisorText = msg.trim(); sourceLabel = 'AI service'; }
-    else if ((data?.fallback || rec?.fallback) && (rec?.message || data?.message)) { advisorText = String(rec?.message || data?.message) + ' — using local group records and fallback checklist.'; sourceLabel = 'fallback'; }
-  } catch { advisorText = 'Fallback mode: could not reach /api/recommendations; showing local group records.'; sourceLabel = 'fallback'; }
-  const matches = typeof searchGroupsByQuery === 'function' ? searchGroupsByQuery(query) : [];
-  const targetGroup = (typeof selectedAiGroup !== 'undefined' && selectedAiGroup) ? selectedAiGroup : (matches[0] || null);
+    const rec = data && data.recommendation;
+    const cand = (rec && rec.text) ?? (rec && rec.candidates && rec.candidates[0] && rec.candidates[0].content && rec.candidates[0].content.parts && rec.candidates[0].content.parts[0] && rec.candidates[0].content.parts[0].text) ?? (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text);
+    const msg = ((data && data.fallback) || (rec && rec.fallback)) ? "" : (typeof rec === "string" ? rec : ((rec && rec.message) ?? (data && data.message) ?? ""));
+    if (typeof cand === "string" && cand.trim()) { advisorText = cand.trim(); sourceLabel = "AI model"; }
+    else if (typeof msg === "string" && msg.trim()) { advisorText = msg.trim(); sourceLabel = "AI service"; }
+    else if (((data && data.fallback) || (rec && rec.fallback)) && ((rec && rec.message) || (data && data.message))) { advisorText = String((rec && rec.message) || (data && data.message)) + " — using local group records and fallback checklist."; sourceLabel = "fallback"; }
+  } catch { advisorText = "Fallback mode: could not reach /api/recommendations; showing local group records."; sourceLabel = "fallback"; }
+  const matches = typeof searchGroupsByQuery === "function" ? searchGroupsByQuery(query) : [];
+  const targetGroup = (typeof selectedAiGroup !== "undefined" && selectedAiGroup) ? selectedAiGroup : (matches[0] || null);
   if (!outEl) return;
-  outEl.innerHTML = '';
+  outEl.innerHTML = "";
   if (targetGroup) {
     outEl.appendChild(buildGroundedGroupNode(targetGroup, advisorText, sourceLabel));
   } else {
-    const card = document.createElement('div');
-    card.className = 'ai-result-card';
-    const h = document.createElement('div');
-    h.className = 'ai-result-title';
-    h.textContent = query ? ('No group found matching "' + query + '"') : 'No study groups available yet';
-    const b = document.createElement('div');
-    b.textContent = advisorText + ' Open Study Groups to create or browse cohorts.';
+    const card = document.createElement("div");
+    card.className = "ai-result-card";
+    const h = document.createElement("div");
+    h.className = "ai-result-title";
+    h.textContent = "No group found matching \"" + query + "\"";
+    const b = document.createElement("div");
+    b.textContent = advisorText + " Open Study Groups to create or browse cohorts.";
     card.appendChild(h);
     card.appendChild(b);
     outEl.appendChild(card);
   }
-}
+};
 setTimeout(() => { try { syncAiGroupChips(); } catch {} }, 300);
 
     refreshIdentityUi();
