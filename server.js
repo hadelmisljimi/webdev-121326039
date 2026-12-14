@@ -1272,32 +1272,32 @@ if (prefsInputNode) {
   prefsInputNode.addEventListener('focus', (e) => { if (e.target.value.trim()) showLiveSuggestions(e.target.value); });
 }
 function getRealMeetingTime(group) {
-  const val = group?.meeting_time || group?.meetingTime || group?.schedule || group?.time || '';
-  if (String(val).trim()) return String(val).trim();
-  const raw = String(group?.subject || '');
-  const parts = raw.split('·').map((p) => p.trim()).filter(Boolean);
-  const days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun', 'пон', 'вт', 'ср', 'чет', 'пет', 'съб', 'нед'];
-  for (const p of parts) {
-    const low = p.toLowerCase();
-    if (low.includes(':') || days.some((d) => low === d || low.startsWith(d + ' ') || low.endsWith(' ' + d))) {
-      return p;
+  const val = group && (group.meeting_time || group.meetingTime || group.schedule || group.time);
+  if (val && String(val).trim()) return String(val).trim();
+  const raw = String((group && group.subject) || "");
+  const parts = raw.split(/[·|]/).map(function(p) { return p.trim(); }).filter(Boolean);
+  const days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun", "пон", "вт", "ср", "чет", "пет", "съб", "нед"];
+  for (let j = 0; j < parts.length; j++) {
+    const low = parts[j].toLowerCase();
+    if (low.indexOf(":") !== -1 || days.some(function(d) { return low === d || low.indexOf(d + " ") === 0 || low.lastIndexOf(" " + d) === low.length - d.length - 1; })) {
+      return parts[j];
     }
   }
-  return 'Not specified in group record';
+  return "Not specified in group record";
 }
 function getRealMeetingPlace(group) {
-  const val = group?.meeting_place || group?.place || group?.location || group?.room || '';
-  if (String(val).trim()) return String(val).trim();
-  const raw = String(group?.subject || '');
-  const parts = raw.split('·').map((p) => p.trim()).filter(Boolean);
-  const places = ['библиоте', 'зала', 'аудитор', 'стаја', 'соба', 'room', 'hall', 'lab', 'building', 'campus', 'корпус', 'блок', 'ту'];
-  for (const p of parts) {
-    const low = p.toLowerCase();
-    if (places.some((w) => low.includes(w))) {
-      return p;
+  const val = group && (group.meeting_place || group.place || group.location || group.room);
+  if (val && String(val).trim()) return String(val).trim();
+  const raw = String((group && group.subject) || "");
+  const parts = raw.split(/[·|]/).map(function(p) { return p.trim(); }).filter(Boolean);
+  const places = ["библиоте", "зала", "аудитор", "стаја", "соба", "room", "hall", "lab", "building", "campus", "корпус", "блок", "ту"];
+  for (let j = 0; j < parts.length; j++) {
+    const low = parts[j].toLowerCase();
+    if (places.some(function(w) { return low.indexOf(w) !== -1; })) {
+      return parts[j];
     }
   }
-  return 'Not specified in group record';
+  return "Not specified in group record";
 }
 function getRealMembershipStatus(group) {
   if (!group) return 'Unknown';
