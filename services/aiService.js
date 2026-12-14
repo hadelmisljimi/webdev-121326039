@@ -8,7 +8,7 @@ export async function getStudyRecommendations(preferences, client = global.fetch
       throw new Error('API key is missing');
     }
 
-    const modelName = process.env.MODEL_NAME || 'gemini-2.5-flash';
+    const modelName = process.env.MODEL_NAME || 'gemini-3-flash-preview';
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
 
     const response = await client(endpoint, {
