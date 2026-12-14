@@ -1447,10 +1447,9 @@ function buildGroundedGroupNode(group, advisorText, sourceLabel) {
   const meetingPlaceVal = foundPlace || "Not specified in group record";
   const lines = [
     'Membership: ' + getRealMembershipStatus(group),
-    'Subject: ' + cleanSubject + ' · Seats: ' + getSeatSummary(group),
+    'Subject: Seats: ' + getSeatSummary(group),
     'Meeting time: ' + meetingTimeVal,
     'Meeting place: ' + meetingPlaceVal,
-    'Subject: ' + String(group.subject || 'Not specified') + ' · Seats: ' + getSeatSummary(group),
     'Guidance (' + sourceLabel + '): ' + advisorText
   ];
   lines.forEach((txt) => {
