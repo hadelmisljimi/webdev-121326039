@@ -473,11 +473,7 @@ function renderHomePage(user) {
     <div class="modal-panel">
       <div class="popover-head"><span class="popover-title">AI Advisor</span><button class="popover-close" type="button" aria-label="Close window" onclick="closeModal('aiModal')">&times;</button></div>
       <div class="field-block"><input id="prefsInput" type="text" placeholder="Topic, schedule, or study level" aria-label="Study preferences" /><div id="aiSuggestBox" class="ai-suggest-box" role="listbox" aria-label="Matching study groups"></div><span class="field-hint">Type a group name, ID, or topic from your study groups.</span></div>
-      <div class="chip-row">
-        <button class="chip-btn" type="button" onclick="applyPreset('Web Programming, evenings, intermediate')">Web Programming</button>
-        <button class="chip-btn" type="button" onclick="applyPreset('Databases & SQL, weekend lab, beginner')">Databases &amp; SQL</button>
-        <button class="chip-btn" type="button" onclick="applyPreset('Cloud & Distributed Systems, exam prep')">Cloud Systems</button>
-      </div>
+      <div id="aiGroupChips" class="chip-row"></div>
       <div class="btn-row"><button class="btn-primary btn-sm" type="button" onclick="getRecommendations()">Get Recommendations</button></div>
       <div id="aiFormatted" class="ai-result" aria-live="polite">Enter your topic and preferences above, then click Get Recommendations.</div>
     </div>
@@ -850,7 +846,7 @@ function openGroupActionModal(groupId) {
           setLocalMembership(activeModalGroupId, wasJoin);
           const doneMsg = wasJoin ? (data.message || labelDone) : (data.message || labelDone);
           cancelConfirm();
-          await loadGroups();
+          await loadGroups().finally(() => { try { syncAiGroupChips(); } catch {} });
           openGroupActionModal(activeModalGroupId);
           setBanner("actionModalMsg", doneMsg, "success");
           setBanner("groupMsg", doneMsg, "success");
@@ -1440,7 +1436,7 @@ window.getRecommendations = async function getRecommendations() {
       h.className = 'ai-result-title';
       h.textContent = 'Enter a topic, group name, or select a quick chip';
       const b = document.createElement('div');
-      b.textContent = 'Type a subject, schedule, or study level above (or click Web Programming, Databases & SQL, or Cloud Systems) before requesting recommendations.';
+      b.textContent = 'Type a group name, subject, or ID above (or click one of your study group chips) before requesting recommendations.';
       card.appendChild(h);
       card.appendChild(b);
       outEl.appendChild(card);
