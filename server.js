@@ -1312,34 +1312,38 @@ function getSeatSummary(group) {
   return String(current) + ' members';
 }
 function buildGroundedGroupNode(group, advisorText, sourceLabel) {
-  const card = document.createElement('div');
-  card.className = 'ai-result-card';
-  const heading = document.createElement('div');
-  heading.className = 'ai-result-title';
-  heading.textContent = '#' + String(group.id) + ' · ' + String(group.title || 'Study Group');
+  const card = document.createElement("div");
+  card.className = "ai-result-card";
+  const heading = document.createElement("div");
+  heading.className = "ai-result-title";
+  heading.textContent = "#" + String(group.id) + " · " + String(group.title || "Study Group");
   card.appendChild(heading);
-  const grid = document.createElement('div');
-  grid.className = 'ai-info-grid';
+  const grid = document.createElement("div");
+  grid.className = "ai-info-grid";
+  const rawSubject = String(group.subject || "Not specified").trim();
+  const seatText = typeof getSeatSummary === "function" ? getSeatSummary(group) : "";
+  const subjectLine = seatText ? ("Subject: " + rawSubject + " · Seats: " + seatText) : ("Subject: " + rawSubject);
+  const memberText = typeof getRealMembershipStatus === "function" ? getRealMembershipStatus(group) : "Not joined";
   const lines = [
-    'Membership: ' + getRealMembershipStatus(group),
-    'Meeting time: ' + getRealMeetingTime(group),
-    'Meeting place: ' + getRealMeetingPlace(group),
-    'Subject: ' + String(group.subject || 'Not specified') + ' · Seats: ' + getSeatSummary(group),
-    'Guidance (' + sourceLabel + '): ' + advisorText
+    "Membership: " + memberText,
+    subjectLine,
+    "Guidance (" + sourceLabel + "): " + advisorText
   ];
   lines.forEach((txt) => {
-    const row = document.createElement('div');
+    const row = document.createElement("div");
     row.textContent = txt;
     grid.appendChild(row);
   });
   card.appendChild(grid);
-  const actions = document.createElement('div');
-  actions.className = 'ai-result-actions';
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'primary-btn';
-  btn.textContent = 'Open Group Card';
-  btn.addEventListener('click', () => openSpecificGroupCard(group));
+  const actions = document.createElement("div");
+  actions.className = "ai-result-actions";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "primary-btn";
+  btn.textContent = "Open Group Card";
+  btn.addEventListener("click", () => {
+    if (typeof openSpecificGroupCard === "function") openSpecificGroupCard(group);
+  });
   actions.appendChild(btn);
   card.appendChild(actions);
   return card;
